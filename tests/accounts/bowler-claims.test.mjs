@@ -44,12 +44,14 @@ test("private result receipts in an isolated Postgres database", async t => {
     create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid; $$;
     grant usage on schema auth to authenticated,anon;
   `);
-  for (const m of migrations) await db.exec(readFileSync(new URL(m,dir),"utf8"));
+  for (const m of migrations.slice(0,-1)) await db.exec(readFileSync(new URL(m,dir),"utf8"));
   for (const [k,id] of Object.entries(users)) {
     await db.query("insert into auth.users values($1,$2)",[id,k==="unconfirmed"?null:"2026-10-01T00:00:00Z"]);
   }
   await db.query("insert into sa_private.owners values($1)",[users.owner]);
   await db.query("insert into sa_private.complimentary_directors(user_id,granted_by) values($1,$2)",[users.director,users.owner]);
+  await db.query("insert into public.sa_bowler_profile(user_id,display_name) values($1,'Legacy incomplete')",[users.other]);
+  await db.exec(readFileSync(new URL(migrations.at(-1),dir),"utf8"));
   const as = async (k) => {
     await db.exec("reset role");
     await db.query("select set_config('request.jwt.claims',$1,false)",[k?JSON.stringify({sub:users[k]}):"{}"]);
@@ -69,7 +71,14 @@ test("private result receipts in an isolated Postgres database", async t => {
     await as("unconfirmed");
     await assert.rejects(history(),noAccess);
     await as("bowler");
+    await assert.rejects(history(),noAccess);
+    await assert.rejects(claim("9e000000-0000-4000-8000-000000000001"),noAccess);
+    await assert.rejects(db.query("select * from public.sa_my_registration_results()"),noAccess);
+    await assert.rejects(db.query("insert into public.sa_bowler_profile(display_name) values('Missing number')"),
+      e=>e.code==="23514");
+    await db.query("insert into public.sa_bowler_profile(display_name,usbc_claim) values('Mock Bowler','00-TEST0')");
     assert.deepEqual(await history(),[]);
+    await assert.rejects(db.query("update public.sa_bowler_profile set usbc_claim=null"),e=>e.code==="23514");
     await assert.rejects(prepare(),noAccess);
     await assert.rejects(db.query("select * from sa_private.claimable_bowler_results"),noAccess);
   });
@@ -82,7 +91,7 @@ test("private result receipts in an isolated Postgres database", async t => {
     current = await prepare();
     assert.equal(resultCode(current.code),current.code);
     assert.notEqual(original.code,current.code);
-    assert.deepEqual(await history(),[]);
+    await assert.rejects(history(),noAccess);
     await db.exec("reset role");
     const details=(await db.query("select claim_hash,bowler_id from sa_private.claimable_bowler_results")).rows[0];
     assert.equal(details.claim_hash.length,32);
@@ -101,6 +110,8 @@ test("private result receipts in an isolated Postgres database", async t => {
     assert.deepEqual(Object.keys(r).sort(),["event_date","event_name","prize_cents","scratch_scores"]);
     assert.equal(await claim(current.code),false);
     await as("other");
+    await assert.rejects(history(),noAccess);
+    await db.query("update public.sa_bowler_profile set usbc_claim='00-TEST1'");
     assert.equal(await claim(current.code),false);
     assert.deepEqual(await history(),[]);
   });
@@ -112,7 +123,7 @@ test("private result receipts in an isolated Postgres database", async t => {
     assert.equal(secondDirector.status,"ready");
     await as("director");
     assert.deepEqual(await prepare(corrected),{status:"updated"});
-    assert.deepEqual(await history(),[]);
+    await assert.rejects(history(),noAccess);
     await as("bowler");
     const visible=await history();
     assert.equal(visible.length,1);

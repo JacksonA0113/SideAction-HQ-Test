@@ -44,7 +44,7 @@
 
   <section id="auth-panel" hidden>
     <h2>Sign in or create a free account</h2>
-    <p class="note">Use a test email for this preview. An optional USBC number can be added after sign-in.</p>
+    <p class="note">Use a test email. After confirming it, enter your USBC number to finish setting up your bowler account.</p>
     <form id="auth-form">
       <label>Email <input name="email" type="email" autocomplete="username" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -66,13 +66,15 @@
     <p>Account reference: <code id="account-id"></code></p>
     <p>Director access: <strong id="membership"></strong></p>
     <p id="verification" class="note"></p>
+    <p id="profile-setup-note" class="notice" hidden>Add your USBC number to finish setup and unlock your private results.</p>
     <form id="profile-form">
       <label>Display name <input name="displayName" maxlength="80" required></label>
-      <label>USBC number (optional) <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
+      <label>USBC number (required) <input name="usbc" minlength="3" maxlength="32" autocapitalize="characters" spellcheck="false" required></label>
       <p class="note">Your number is private. It is not your password or a result code.</p>
       <button type="submit">Save profile</button>
     </form>
     <button type="button" id="sign-out" class="secondary">Sign out</button>
+    <div id="bowler-tools" hidden>
     <h3>Link a tournament result</h3>
     <p class="note">Enter the one-time code from your director, even if you bowled as a guest. Linking does not publish your result or pay out any money.</p>
     <form id="claim-form">
@@ -83,6 +85,7 @@
     <p class="note">Summary of up to 50 recent linked results. Prize winnings are amounts the director recorded, not payment confirmations.</p>
     <dl class="history-stat" id="history-summary"></dl>
     <ul id="history"></ul>
+    </div>
   </section>
 
   <section id="director-panel" hidden>

@@ -8,7 +8,7 @@ This branch is a review build. It is not merged or deployed. Use fictional bowle
 | Side action | Brackets, Eliminators and side pots keep their three-game window. Blind Draw Doubles still uses Game 2. Extra tournament games do not change side-event fees or payouts. |
 | Tournament mode | Optional singles sweeper or qualifying plus single-elimination match play, scratch or handicap, cut and seeding, roll-offs, standings and a separate payout plan. |
 | Results | Responsive black-and-gold board with event and bowler filters, brackets, scores and standings. The host's local preview is separate from the published feed. |
-| Accounts and comp memberships | Isolated staging preview, optional private USBC number, one-time result linking, and private scores and prizes. No live signup or director account has been enabled. |
+| Accounts and comp memberships | Isolated staging preview, required private USBC number for bowler accounts, one-time result linking, and private scores and prizes. No live signup or director account has been enabled. |
 | Director billing | $10 monthly / $99 annually with a 14-day trial is staged in a disabled, mock-tested Stripe adapter. No live checkout, card collection, payment or membership grant. |
 
 ## Review steps

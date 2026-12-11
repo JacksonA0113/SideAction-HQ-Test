@@ -29,8 +29,10 @@ async function start() {
   byId("environment").textContent = "Staging only. Use fictional bowler data and test accounts.";
   let account = null;
   let hasProfile = false;
+  let bowlerReady = false;
   let recovery = false;
   let generation = 0;
+  let authFormInFlight = false;
 
   function clearReceipt() {
     byId("issued-code").textContent = "";
@@ -38,6 +40,7 @@ async function start() {
   }
   function clearPrivatePage() {
     hasProfile = false;
+    bowlerReady = false;
     byId("account-id").textContent = "";
     byId("membership").textContent = "";
     byId("verification").textContent = "";
@@ -68,6 +71,8 @@ async function start() {
     panel("auth-panel", !account && !recovery);
     panel("recovery-panel", recovery);
     panel("account-panel", Boolean(account) && !recovery);
+    panel("profile-setup-note", Boolean(account) && !bowlerReady && !recovery);
+    panel("bowler-tools", Boolean(account) && bowlerReady && !recovery);
     panel("director-panel", Boolean(account && Object.hasOwn(memberKinds, account.membership_kind) && account.membership_kind !== "none") && !recovery);
     panel("owner-panel", account?.membership_kind === "owner" && !recovery);
   }
@@ -92,14 +97,17 @@ async function start() {
       updatePanels();
     }
     try {
-      const [info, profile, history] = await Promise.all([
+      const [info, profile] = await Promise.all([
         check(client.rpc("sa_account_info")),
         check(client.from("sa_bowler_profile").select("display_name,usbc_claim").eq("user_id",data.user.id).maybeSingle()),
-        check(client.rpc("sa_my_bowler_history")),
       ]);
+      if (version !== generation || recovery) return;
+      const ready = Boolean(profile?.usbc_claim);
+      const history = ready ? await check(client.rpc("sa_my_bowler_history")) : [];
       if (version !== generation || recovery) return;
       account = info;
       hasProfile = Boolean(profile);
+      bowlerReady = ready;
       byId("account-id").textContent = info.user_id;
       byId("membership").textContent = memberKinds[info.membership_kind] || "No director membership";
       const verified = Boolean(info.verified_usbc && info.verified_usbc === profile?.usbc_claim);
@@ -140,17 +148,22 @@ async function start() {
       status("If the address has an account, a reset email will arrive.");
       return;
     }
-    if (action === "sign-up") {
-      if (password.length < 12) throw Error("Use a password with at least 12 characters.");
-      try { await check(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}})); }
-      catch { throw Error("Could not start signup. Check the address and try again later."); }
-      status("If registration is available for this address, check your email before signing in.");
-    } else {
-      try { await check(client.auth.signInWithPassword({email,password})); }
-      catch { throw Error("Could not sign in. Check the email, password, and confirmation message."); }
-      status("Signed in.");
+    authFormInFlight = true;
+    try {
+      if (action === "sign-up") {
+        if (password.length < 12) throw Error("Use a password with at least 12 characters.");
+        try { await check(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}})); }
+        catch { throw Error("Could not start signup. Check the address and try again later."); }
+        status("If registration is available for this address, check your email before signing in.");
+      } else {
+        try { await check(client.auth.signInWithPassword({email,password})); }
+        catch { throw Error("Could not sign in. Check the email, password, and confirmation message."); }
+        status("Signed in.");
+      }
+      await refresh();
+    } finally {
+      authFormInFlight = false;
     }
-    await refresh();
   });
   submit("recovery-form", async form => {
     const password = form.elements.password.value;
@@ -180,6 +193,7 @@ async function start() {
       display_name: read(form,"displayName"), usbc_claim: normalizeNumber(read(form,"usbc")),
     };
     if (!details.display_name) throw Error("Enter a display name.");
+    if (!details.usbc_claim) throw Error("A USBC number is required for a bowler account.");
     const table = client.from("sa_bowler_profile");
     await check(hasProfile ? table.update(details).eq("user_id",account.user_id) : table.insert(details));
     await refresh();
@@ -201,6 +215,7 @@ async function start() {
     status(usbc ? "Review recorded." : "Verification cleared.");
   });
   submit("claim-form", async form => {
+    if (!bowlerReady) throw Error("Enter your USBC number to finish account setup first.");
     const code = resultCode(read(form,"code"));
     if (!code) throw Error("Enter the full result code from your director.");
     const actor = account?.user_id;
@@ -254,6 +269,7 @@ async function start() {
       clearPrivatePage();
       updatePanels();
     } else if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+      if (authFormInFlight || (session?.user?.id && session.user.id === account?.user_id)) return;
       if (session?.user?.id && account && account.user_id !== session.user.id) {
         ++generation;
         account = null;
