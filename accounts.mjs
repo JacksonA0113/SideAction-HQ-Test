@@ -1,0 +1,197 @@
+import config from "./accounts-staging-config.mjs";
+
+const byId = id => document.getElementById(id);
+const status = message => { byId("alert").textContent = message; };
+const panel = (id, visible) => { byId(id).hidden = !visible; };
+const read = (form, key) => String(new FormData(form).get(key) || "").trim();
+const memberKinds = {
+  none: "No director membership",
+  owner: "Owner",
+  complimentary: "Complimentary lifetime director",
+  trialing: "Director trial",
+  active: "Paid director",
+};
+
+function configReady() {
+  if (!config.enabled || !/^sb_publishable_[a-z0-9_-]+$/i.test(config.supabasePublishableKey)) return false;
+  try {
+    const url = new URL(config.supabaseUrl);
+    const cloud = url.protocol === "https:" && /^[a-z0-9]+\.supabase\.co$/.test(url.hostname);
+    const local = url.protocol === "http:" && ["localhost","127.0.0.1"].includes(url.hostname);
+    return (cloud || local) && url.pathname === "/" && !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}
+
+async function start() {
+  if (!configReady()) return;
+  let createClient;
+  try {
+    ({createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm"));
+  } catch {
+    status("Could not load the staging sign-in library.");
+    return;
+  }
+  const client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
+    auth: { flowType:"pkce", storageKey:"sideaction-hq-staging-auth-v1" },
+  });
+  const callbackUrl = new URL("accounts.html", location.href).href;
+  byId("environment").textContent = "Staging only. Use fictional bowler data and test accounts.";
+  let account = null;
+  let hasProfile = false;
+  let recovery = false;
+  let generation = 0;
+
+  function updatePanels() {
+    panel("auth-panel", !account && !recovery);
+    panel("recovery-panel", recovery);
+    panel("account-panel", Boolean(account) && !recovery);
+    panel("director-panel", Boolean(account && Object.hasOwn(memberKinds, account.membership_kind) && account.membership_kind !== "none") && !recovery);
+    panel("owner-panel", account?.membership_kind === "owner" && !recovery);
+  }
+  async function check(operation) {
+    const {data,error} = await operation;
+    if (error) throw Error(error.message);
+    return data;
+  }
+  async function refresh() {
+    const version = ++generation;
+    const {data} = await client.auth.getUser();
+    if (version !== generation || recovery) return;
+    if (!data?.user) {
+      account = null;
+      byId("profile-form").reset();
+      byId("result-form").reset();
+      byId("history").replaceChildren();
+      updatePanels();
+      return;
+    }
+    try {
+      const [info, profile, history] = await Promise.all([
+        check(client.rpc("sa_account_info")),
+        check(client.from("sa_bowler_profile").select("display_name,usbc_claim,link_future_results").eq("user_id",data.user.id).maybeSingle()),
+        check(client.rpc("sa_my_registration_results")),
+      ]);
+      if (version !== generation || recovery) return;
+      account = info;
+      hasProfile = Boolean(profile);
+      byId("account-id").textContent = info.user_id;
+      byId("membership").textContent = memberKinds[info.membership_kind] || "No director membership";
+      byId("verification").textContent = info.verified_usbc ? "USBC number reviewed by the site owner." : "USBC number not verified.";
+      const form = byId("profile-form");
+      form.elements.displayName.value = profile?.display_name || "";
+      form.elements.usbc.value = profile?.usbc_claim || "";
+      form.elements.linkResults.checked = Boolean(profile?.link_future_results);
+      const entries = history.length ? history.map(row => {
+        const li = document.createElement("li");
+        li.textContent = `${row.event_date} · ${row.event_name}: ${row.scratch_scores.join(" / ")}`;
+        return li;
+      }) : [Object.assign(document.createElement("li"), {textContent:"No linked results yet."})];
+      byId("history").replaceChildren(...entries);
+      updatePanels();
+    } catch {
+      account = null;
+      updatePanels();
+      status("Could not load the staging account. Confirm your email and staging setup.");
+    }
+  }
+  function submit(id, handler) {
+    byId(id).addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const buttons = Array.from(form.querySelectorAll("button"));
+      if (buttons.some(button => button.disabled)) return;
+      buttons.forEach(button => { button.disabled = true; });
+      status("");
+      try { await handler(form, event.submitter?.value); }
+      catch (err) { status(err.message || "The staging request did not complete."); }
+      finally { buttons.forEach(button => { button.disabled = false; }); }
+    });
+  }
+  submit("auth-form", async (form, action) => {
+    const email = read(form, "email");
+    if (!form.elements.email.checkValidity()) { form.elements.email.reportValidity(); return; }
+    const password = form.elements.password.value;
+    form.elements.password.value = "";
+    if (action === "recover") {
+      try { await client.auth.resetPasswordForEmail(email, {redirectTo:callbackUrl}); } catch {}
+      status("If the address has an account, a reset email will arrive.");
+      return;
+    }
+    if (action === "sign-up") {
+      if (password.length < 12) throw Error("Use a password with at least 12 characters.");
+      await check(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}}));
+      status("If registration is available for this address, check your email before signing in.");
+    } else {
+      try { await check(client.auth.signInWithPassword({email,password})); }
+      catch { throw Error("Could not sign in. Check the email, password, and confirmation message."); }
+      status("Signed in.");
+    }
+    await refresh();
+  });
+  submit("recovery-form", async form => {
+    const password = form.elements.password.value;
+    form.elements.password.value = "";
+    await check(client.auth.updateUser({password}));
+    recovery = false;
+    status("Password updated.");
+    await refresh();
+  });
+  byId("sign-out").addEventListener("click", async () => {
+    try { await check(client.auth.signOut()); await refresh(); status("Signed out."); }
+    catch { status("Could not sign out of the staging account."); }
+  });
+  const normalizeNumber = value => {
+    if (!value) return null;
+    const normalized = value.toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(normalized)) throw Error("Enter a membership number using letters, digits or dashes.");
+    return normalized;
+  };
+  const validId = value => {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) throw Error("Enter a valid account reference.");
+    return value;
+  };
+  submit("profile-form", async form => {
+    if (!account) return;
+    const details = {
+      display_name: read(form,"displayName"), usbc_claim: normalizeNumber(read(form,"usbc")),
+      link_future_results: form.elements.linkResults.checked,
+    };
+    if (!details.display_name) throw Error("Enter a display name.");
+    const table = client.from("sa_bowler_profile");
+    await check(hasProfile ? table.update(details).eq("user_id",account.user_id) : table.insert(details));
+    await refresh();
+    status("Profile saved.");
+  });
+  submit("complimentary-form", async (form, action) => {
+    if (!["grant","revoke"].includes(action)) return;
+    const grant = action === "grant";
+    if (!confirm(`${grant ? "Grant" : "Revoke"} complimentary access for this staging account?`)) return;
+    const changed = await check(client.rpc("sa_set_complimentary",{p_user_id:validId(read(form,"id")),p_grant:grant}));
+    status(changed ? (grant ? "Complimentary access granted." : "Complimentary access revoked.") : "No change needed.");
+  });
+  submit("verification-form", async (form, action) => {
+    if (!["verify","clear"].includes(action)) return;
+    const usbc = action === "clear" ? null : normalizeNumber(read(form,"usbc"));
+    if (!usbc && action === "verify") throw Error("Enter the independently checked number.");
+    if (usbc && !confirm("Mark this number externally reviewed for the matching staging account?")) return;
+    await check(client.rpc("sa_set_verified_usbc",{p_user_id:validId(read(form,"id")),p_usbc_number:usbc}));
+    status(usbc ? "Review recorded." : "Verification cleared.");
+  });
+  submit("result-form", async form => {
+    const scores = read(form,"scores").split(",").map(value => value.trim());
+    if (scores.length < 1 || scores.length > 30 || scores.some(value => !/^\d{1,3}$/.test(value) || Number(value) > 300)) {
+      throw Error("Enter 1–30 whole-number scores from 0 to 300.");
+    }
+    await check(client.rpc("sa_record_registration_result", {
+      p_event_ref:read(form,"eventRef"), p_registration_ref:read(form,"regRef"), p_event_name:read(form,"eventName"),
+      p_event_date:read(form,"eventDate"), p_scratch_scores:scores.map(Number), p_usbc_number:normalizeNumber(read(form,"usbc")),
+    }));
+    status("Mock result recorded.");
+    form.reset();
+  });
+  client.auth.onAuthStateChange(event => {
+    if (event === "PASSWORD_RECOVERY") { recovery = true; updatePanels(); }
+    else if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "INITIAL_SESSION") setTimeout(refresh,0);
+  });
+}
+start().catch(() => status("The staging account preview could not start."));

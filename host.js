@@ -1,5 +1,10 @@
 (()=>{
-const panel=document.createElement('section');panel.style.cssText='padding:12px;border:1px solid #8950e9';panel.innerHTML='<strong>V15 — Private cloud sync</strong> <input type="email" placeholder="Host email" id="cloudEmail" autocomplete="username"> <input type="password" placeholder="Host password" id="cloudPass" autocomplete="current-password"> <button id="cloudLogin">Sign in</button> <button id="cloudLogout">Sign out</button> <button id="cloudPublish" disabled>Publish public results</button> <button id="cloudSave" disabled>Save now</button> <button id="cloudRestore" disabled>Restore cloud copy</button> <button id="cloudBackup">Download local backup</button> <span id="cloudStatus" role="status"></span>';document.body.prepend(panel);
+const panel=document.createElement('section');panel.style.cssText='padding:12px;border:1px solid #8950e9';panel.innerHTML='<strong>V15 — Private cloud sync</strong> <input type="email" placeholder="Host email" id="cloudEmail" autocomplete="username"> <input type="password" placeholder="Host password" id="cloudPass" autocomplete="current-password"> <button id="cloudLogin">Sign in</button> <button id="cloudLogout">Sign out</button> <button id="cloudPublish" disabled>Publish public results</button> <button id="cloudSave" disabled>Save now</button> <button id="cloudRestore" disabled>Restore cloud copy</button> <button id="cloudBackup">Download local backup</button> <span id="cloudStatus" role="status"></span>';const cloudPanel=document.createElement('details');
+cloudPanel.id='host-cloud-controls';
+const cloudSummary=document.createElement('summary');
+cloudSummary.textContent='Host sign-in and cloud backup';
+cloudPanel.append(cloudSummary,panel);
+document.body.prepend(cloudPanel);
 const e=id=>document.getElementById(id),status=t=>e('cloudStatus').textContent=t;
 let uid=null,revision=null,baseline=null,busy=false,enabled=false;
 keys.push('sideaction-v11-corrections','sideaction-theme13');

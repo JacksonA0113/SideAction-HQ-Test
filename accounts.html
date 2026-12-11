@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Accounts preview | SideAction HQ</title>
+  <style>
+    :root { color-scheme:dark; font:16px/1.55 system-ui,sans-serif; background:#121212; color:#faf8f1; --gold:#f1cb71; }
+    body { width:min(52rem,calc(100% - 2rem)); margin:2rem auto; }
+    header { border-bottom:1px solid #504630; padding-bottom:1rem; }
+    a { color:var(--gold); }
+    h1,h2 { line-height:1.2; margin:0 0 .8rem; }
+    .brand { font-weight:800; letter-spacing:.07em; color:var(--gold); }
+    .note { color:#c9c4b9; }
+    .notice { border-left:4px solid var(--gold); padding:.6rem .8rem; background:#262117; margin-block:1rem; }
+    section { background:#1b1b1b; border:1px solid #3b372e; border-radius:.7rem; margin-block:1rem; padding:1rem; }
+    label { display:block; margin-block:.8rem; }
+    input:not([type=checkbox]) { box-sizing:border-box; display:block; width:100%; font:inherit; padding:.55rem; border-radius:.35rem; border:1px solid #737063; background:#101010; color:inherit; }
+    button { min-height:44px; font:inherit; font-weight:700; padding:.35rem .8rem; margin:.12rem .25rem .12rem 0; border:1px solid var(--gold); border-radius:.35rem; background:var(--gold); color:#18140d; }
+    button.secondary { color:var(--gold); background:transparent; }
+    button:disabled { opacity:.55; }
+    :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+    output,code { overflow-wrap:anywhere; }
+    #alert { min-height:1.5em; }
+    .levels { display:flex; flex-wrap:wrap; gap:.4rem 1.5rem; margin:.4rem 0; padding:0; list-style:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="brand">SIDEACTION HQ</a>
+    <h1>Account preview</h1>
+    <p class="note">A bowler account is optional. You can still bowl and view public results without one.</p>
+  </header>
+  <p id="environment" class="notice">Staging is not configured. Sign-in and billing are off.</p>
+  <p id="alert" role="status" aria-live="polite"></p>
+
+  <section id="auth-panel" hidden>
+    <h2>Sign in or create a free account</h2>
+    <p class="note">Use a test email for this preview. An optional USBC number can be added after sign-in.</p>
+    <form id="auth-form">
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" value="sign-in">Sign in</button>
+      <button type="submit" value="sign-up" class="secondary">Create an account</button>
+      <button type="submit" value="recover" class="secondary" formnovalidate>Reset password</button>
+    </form>
+  </section>
+  <section id="recovery-panel" hidden>
+    <h2>Set a new password</h2>
+    <form id="recovery-form">
+      <label>New password <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <button type="submit">Save new password</button>
+    </form>
+  </section>
+
+  <section id="account-panel" hidden>
+    <h2>Your profile</h2>
+    <p>Account reference: <code id="account-id"></code></p>
+    <p>Director access: <strong id="membership"></strong></p>
+    <p id="verification" class="note"></p>
+    <form id="profile-form">
+      <label>Display name <input name="displayName" maxlength="80" required></label>
+      <label>USBC number (optional) <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
+      <label><input name="linkResults" type="checkbox"> Link future director-submitted results after my number is verified.</label>
+      <button type="submit">Save profile</button>
+    </form>
+    <button type="button" id="sign-out" class="secondary">Sign out</button>
+    <h3>My linked results</h3>
+    <ul id="history"></ul>
+  </section>
+
+  <section id="director-panel" hidden>
+    <h2>Record a mock result</h2>
+    <p class="note">Testing only. This form does not publish to the public leaderboard or send payouts.</p>
+    <form id="result-form">
+      <label>Event reference <input name="eventRef" maxlength="80" required></label>
+      <label>Registration reference <input name="regRef" maxlength="80" required></label>
+      <label>Event name <input name="eventName" maxlength="120" required></label>
+      <label>Event date <input name="eventDate" type="date" required></label>
+      <label>Scratch scores, separated by commas <input name="scores" maxlength="150" placeholder="185, 199, 203, 214, 220" required></label>
+      <label>USBC number (optional) <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
+      <button type="submit">Record mock result</button>
+    </form>
+  </section>
+
+  <section id="owner-panel" hidden>
+    <h2>Owner controls</h2>
+    <p class="note">Use the exact account reference from the person’s confirmed staging account.</p>
+    <form id="complimentary-form">
+      <label>Account reference <input name="id" maxlength="36" spellcheck="false" required></label>
+      <button type="submit" value="grant">Grant complimentary lifetime access</button>
+      <button type="submit" value="revoke" class="secondary">Revoke complimentary access</button>
+    </form>
+    <form id="verification-form">
+      <label>Account reference to review <input name="id" maxlength="36" spellcheck="false" required></label>
+      <label>Externally checked number <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
+      <p class="note">Only mark a number reviewed after an independent membership check. This preview cannot check with USBC.</p>
+      <button type="submit" value="verify">Mark reviewed</button>
+      <button type="submit" value="clear" class="secondary">Clear verification</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Director plans</h2>
+    <ul class="levels"><li><strong>$10</strong> monthly</li><li><strong>$99</strong> annually</li><li><strong>14-day</strong> free trial</li></ul>
+    <p class="note">Billing is not activated in this preview. Complimentary director access does not require a card.</p>
+  </section>
+  <script type="module" src="accounts.mjs"></script>
+</body>
+</html>
