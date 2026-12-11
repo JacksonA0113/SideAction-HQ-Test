@@ -10,34 +10,45 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 FAKE_SDK = """
 export function createClient() {
-  const ownerId = 'f1000000-0000-4000-8000-000000000001';
-  const bowlerId = 'f1000000-0000-4000-8000-000000000003';
-  let user, role, profile, handler, complimentary = false, linked;
+  const ids = {
+    'owner@example.test': 'f1000000-0000-4000-8000-000000000001',
+    'bowler@example.test': 'f1000000-0000-4000-8000-000000000003',
+    'other@example.test': 'f1000000-0000-4000-8000-000000000004',
+  };
+  const profiles = new Map();
+  const mockCode = '265b43bb-3000-42e8-a88e-45d11b9d91a7';
+  let user, role, handler, complimentary = false, entry, claimant;
   const ok = data => Promise.resolve({data,error:null});
   return {
     auth:{
       onAuthStateChange(callback){handler=callback; callback('INITIAL_SESSION');},
       getUser(){return ok({user});},
+      signUp(){return ok({user:null,session:null});},
+      resetPasswordForEmail(){return ok({});},
       signInWithPassword({email}){
         role=email==='owner@example.test'?'owner':'none';
-        user={id:role==='owner'?ownerId:bowlerId}; handler('SIGNED_IN'); return ok({});
+        user={id:ids[email]}; handler('SIGNED_IN', {user}); return ok({});
       },
       signOut(){user=null; handler('SIGNED_OUT'); return ok({});}
     },
     from(){
       return {
-        select(){return {eq(){return {maybeSingle(){return ok(role==='owner'?null:profile)}}}}},
-        insert(p){profile=p; return ok(null);},
-        update(p){return {eq(){profile=p; return ok(null)}};}
+        select(){return {eq(){return {maybeSingle(){return ok(profiles.get(user.id))}}}}},
+        insert(p){profiles.set(user.id,p); return ok(null);},
+        update(p){return {eq(){profiles.set(user.id,p); return ok(null)}};}
       };
     },
     rpc(name, args) {
       if(name==='sa_account_info')return ok({user_id:user.id,membership_kind:role,verified_usbc:null});
-      if(name==='sa_my_registration_results')return ok(role==='none'&&linked?[linked]:[]);
+      if(name==='sa_my_bowler_history')return ok(user.id===claimant&&entry?[entry]:[]);
       if(name==='sa_set_complimentary'){const changed=complimentary!==args.p_grant; complimentary=args.p_grant; return ok(changed);}
-      if(name==='sa_record_registration_result'){
-        linked={event_name:args.p_event_name,event_date:args.p_event_date,scratch_scores:args.p_scratch_scores};
-        return ok('mock-result');
+      if(name==='sa_prepare_bowler_result'){
+        entry={event_name:args.p_event_name,event_date:args.p_event_date,scratch_scores:args.p_scratch_scores,prize_cents:args.p_prize_cents};
+        return ok({status:'ready',code:mockCode,expires_at:'2027-01-10T00:00:00Z'});
+      }
+      if(name==='sa_claim_bowler_result'){
+        if (!entry || claimant || args.p_code !== mockCode) return ok(false);
+        claimant=user.id; return ok(true);
       }
       return ok(null);
     }
@@ -65,6 +76,7 @@ def run():
             page.on("pageerror", lambda err: errors.append(str(err)))
             url = f"http://127.0.0.1:{server.server_port}/accounts.html"
             sdk_requests = []
+            public_url = f"http://127.0.0.1:{server.server_port}/results.html?local=1"
 
             def intercept_sdk(route):
                 sdk_requests.append(route.request.url)
@@ -72,20 +84,29 @@ def run():
                               headers={"access-control-allow-origin":"*"})
 
             page.route("https://cdn.jsdelivr.net/**", intercept_sdk)
+            page.goto(public_url)
+            expect(page.get_by_role("link", name="Bowler account (optional)")).to_have_count(0)
             page.goto(url)
+            expect(page.get_by_role("link", name="Continue to public results as a guest")).to_be_visible()
             expect(page.get_by_text("Staging is not configured. Sign-in and billing are off.")).to_be_visible()
             expect(page.get_by_role("button", name="Sign in", exact=True)).to_have_count(0)
             assert sdk_requests == []
             page.route("**/accounts-staging-config.mjs", lambda route: route.fulfill(
                 status=200, content_type="application/javascript",
                 body='export default {enabled:true,supabaseUrl:"https://mock.supabase.co",supabasePublishableKey:"sb_publishable_mock"};'))
-            page.reload()
+            page.goto(public_url)
+            page.get_by_role("link", name="Bowler account (optional)").click()
+            page.get_by_label("Email", exact=True).fill("new-bowler@example.test")
+            page.get_by_label("Password", exact=True).fill("mock-only-password")
+            page.get_by_role("button", name="Create an account").click()
+            expect(page.get_by_text("If registration is available for this address, check your email before signing in.")).to_be_visible()
+            page.get_by_role("button", name="Reset password").click()
+            expect(page.get_by_text("If the address has an account, a reset email will arrive.")).to_be_visible()
             login(page, "bowler@example.test")
             expect(page.get_by_text("No director membership")).to_be_visible()
             expect(page.get_by_role("heading", name="Owner controls")).to_have_count(0)
             page.get_by_label("Display name").fill("Mock Bowler")
             page.locator("#profile-form").get_by_label("USBC number (optional)", exact=True).fill("00-test0")
-            page.get_by_label("Link future director-submitted results", exact=False).check()
             page.get_by_role("button", name="Save profile").click()
             expect(page.get_by_text("Profile saved.")).to_be_visible()
             expect(page.locator("#profile-form").get_by_label("USBC number (optional)", exact=True)).to_have_value("00-TEST0")
@@ -100,17 +121,33 @@ def run():
             page.get_by_label("Registration reference").fill("mock-entry")
             page.get_by_label("Event name").fill("Five-game mock")
             page.get_by_label("Event date").fill("2026-12-11")
-            page.get_by_label("Scratch scores", exact=False).fill("185,199,203,214,220")
-            page.locator("#result-form").get_by_label("USBC number (optional)").fill("00-TEST0")
-            page.get_by_role("button", name="Record mock result").click()
-            expect(page.get_by_text("Mock result recorded.")).to_be_visible()
+            page.get_by_label("Scratch scores", exact=False).fill("180,190,200,210,220")
+            page.get_by_label("Prize winnings", exact=False).fill("25.50")
+            page.get_by_role("button", name="Save result and create code").click()
+            expect(page.get_by_text("Result saved. Give the code only to this bowler.")).to_be_visible()
+            code = page.locator("#issued-code").inner_text()
+            assert len(code) == 36
             page.get_by_role("button", name="Sign out").click()
+            expect(page.locator("#issued-code")).to_have_text("")
             login(page, "bowler@example.test")
-            expect(page.get_by_text("2026-12-11 · Five-game mock: 185 / 199 / 203 / 214 / 220")).to_be_visible()
+            expect(page.get_by_text("No linked results yet.")).to_be_visible()
+            page.get_by_label("Result code").fill(code)
+            page.get_by_role("button", name="Link my result").click()
+            expect(page.get_by_text("Result linked to your private history.")).to_be_visible()
+            expect(page.get_by_text("2026-12-11 · Five-game mock: 180 / 190 / 200 / 210 / 220 · Prize $25.50")).to_be_visible()
+            expect(page.locator("#history-summary")).to_contain_text("200.0")
+            expect(page.locator("#history-summary")).to_contain_text("$25.50")
+            page.get_by_role("button", name="Sign out").click()
+            login(page, "other@example.test")
+            expect(page.get_by_text("No linked results yet.")).to_be_visible()
+            expect(page.locator("#history")).not_to_contain_text("$25.50")
+            page.get_by_label("Result code").fill(code)
+            page.get_by_role("button", name="Link my result").click()
+            expect(page.get_by_text("This code could not be linked.", exact=False)).to_be_visible()
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
             assert not errors, errors
             assert len(sdk_requests) == 1, sdk_requests
-            print("Passed: disabled-by-default, mobile profile, owner mock grant, five-game mock history.")
+            print("Passed: guest path, disabled default, signup/reset, owner-issued code, private five-game scores and prizes, no code reuse or account cross-over.")
             browser.close()
     finally:
         server.shutdown()

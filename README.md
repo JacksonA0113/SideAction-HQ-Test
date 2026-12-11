@@ -8,12 +8,12 @@ This branch is a review build. It is not merged or deployed. Use fictional bowle
 | Side action | Brackets, Eliminators and side pots keep their three-game window. Blind Draw Doubles still uses Game 2. Extra tournament games do not change side-event fees or payouts. |
 | Tournament mode | Optional singles sweeper or qualifying plus single-elimination match play, scratch or handicap, cut and seeding, roll-offs, standings and a separate payout plan. |
 | Results | Responsive black-and-gold board with event and bowler filters, brackets, scores and standings. The host's local preview is separate from the published feed. |
-| Accounts and comp memberships | Isolated staging preview, private USBC-number claims, and owner-only complimentary grant/revoke logic. No live signup or director account has been enabled. |
+| Accounts and comp memberships | Isolated staging preview, optional private USBC number, one-time result linking, and private scores and prizes. No live signup or director account has been enabled. |
 | Director billing | $10 monthly / $99 annually with a 14-day trial is staged in a disabled, mock-tested Stripe adapter. No live checkout, card collection, payment or membership grant. |
 
 ## Review steps
 
-See the [five-game rehearsal](docs/tournament-beta.md) and [accounts staging guide](docs/accounts-staging.md), and [billing setup notes](docs/stripe-staging.md). In the browser rehearsal, eight mock bowlers enter five scores apiece, then the tournament standings and payout plan are checked against their side-event results. The sample card of 180 / 190 / 200 / 210 / 220 with +24 per game is **1,000 scratch and 1,120 handicap** in the five-game event; its separate three-game handicap pot is **642**.
+See the [five-game rehearsal](docs/tournament-beta.md) and [bowler-account review](docs/bowler-account-review.md), [accounts staging guide](docs/accounts-staging.md), and [billing setup notes](docs/stripe-staging.md). In the browser rehearsal, eight mock bowlers enter five scores apiece, then the tournament standings and payout plan are checked against their side-event results. The sample card of 180 / 190 / 200 / 210 / 220 with +24 per game is **1,000 scratch and 1,120 handicap** in the five-game event; its separate three-game handicap pot is **642**.
 
 Run the browser tests with Python Playwright and a compatible Chromium binary. The tests use local data and block live backend calls:
 

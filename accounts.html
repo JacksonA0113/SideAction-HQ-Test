@@ -23,14 +23,21 @@
     :focus-visible { outline:2px solid #fff; outline-offset:2px; }
     output,code { overflow-wrap:anywhere; }
     #alert { min-height:1.5em; }
+    .history-stat { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.7rem; margin:0 0 1rem; }
+    .history-stat div { padding:.55rem .7rem; background:#242017; border-radius:.3rem; }
+    .history-stat dt { font-size:.88rem; color:#c9c4b9; }
+    .history-stat dd { margin:0; font-weight:750; font-variant-numeric:tabular-nums; }
+    #claim-receipt { background:#2b2414; padding:.75rem; border-radius:.4rem; overflow-wrap:anywhere; }
+    #history li { margin-block:.45rem; }
     .levels { display:flex; flex-wrap:wrap; gap:.4rem 1.5rem; margin:.4rem 0; padding:0; list-style:none; }
   </style>
 </head>
 <body>
   <header>
     <a href="index.html" class="brand">SIDEACTION HQ</a>
-    <h1>Account preview</h1>
+    <h1>Bowler accounts</h1>
     <p class="note">A bowler account is optional. You can still bowl and view public results without one.</p>
+    <p><a href="results.html">Continue to public results as a guest</a></p>
   </header>
   <p id="environment" class="notice">Staging is not configured. Sign-in and billing are off.</p>
   <p id="alert" role="status" aria-live="polite"></p>
@@ -62,26 +69,39 @@
     <form id="profile-form">
       <label>Display name <input name="displayName" maxlength="80" required></label>
       <label>USBC number (optional) <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
-      <label><input name="linkResults" type="checkbox"> Link future director-submitted results after my number is verified.</label>
+      <p class="note">Your number is private. It is not your password or a result code.</p>
       <button type="submit">Save profile</button>
     </form>
     <button type="button" id="sign-out" class="secondary">Sign out</button>
+    <h3>Link a tournament result</h3>
+    <p class="note">Enter the one-time code from your director, even if you bowled as a guest. Linking does not publish your result or pay out any money.</p>
+    <form id="claim-form">
+      <label>Result code <input name="code" type="text" maxlength="36" autocomplete="off" spellcheck="false" autocapitalize="off" required></label>
+      <button type="submit">Link my result</button>
+    </form>
     <h3>My linked results</h3>
+    <p class="note">Summary of up to 50 recent linked results. Prize winnings are amounts the director recorded, not payment confirmations.</p>
+    <dl class="history-stat" id="history-summary"></dl>
     <ul id="history"></ul>
   </section>
 
   <section id="director-panel" hidden>
     <h2>Record a mock result</h2>
-    <p class="note">Testing only. This form does not publish to the public leaderboard or send payouts.</p>
+    <p class="note">Use the same event and entry references if correcting scores. Saving an unclaimed result replaces its code. This does not publish results or send payouts.</p>
     <form id="result-form">
       <label>Event reference <input name="eventRef" maxlength="80" required></label>
       <label>Registration reference <input name="regRef" maxlength="80" required></label>
       <label>Event name <input name="eventName" maxlength="120" required></label>
       <label>Event date <input name="eventDate" type="date" required></label>
       <label>Scratch scores, separated by commas <input name="scores" maxlength="150" placeholder="185, 199, 203, 214, 220" required></label>
-      <label>USBC number (optional) <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
-      <button type="submit">Record mock result</button>
+      <label>Prize winnings ($, optional) <input name="prize" type="text" inputmode="decimal" placeholder="25.50" maxlength="10"></label>
+      <button type="submit">Save result and create code</button>
     </form>
+    <div id="claim-receipt" hidden>
+      <p>Give this code privately to this bowler. Anyone with the code can use it once before it expires.</p>
+      <p><code id="issued-code"></code></p>
+      <button type="button" id="copy-code" class="secondary">Copy result code</button>
+    </div>
   </section>
 
   <section id="owner-panel" hidden>

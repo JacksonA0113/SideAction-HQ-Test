@@ -1,4 +1,5 @@
-import config from "./accounts-staging-config.mjs";
+import {config, stagingAccountsReady} from "./accounts-config.mjs";
+import {formatPrize, prizeCents, resultCode, summarizeHistory} from "./bowler-history.mjs";
 
 const byId = id => document.getElementById(id);
 const status = message => { byId("alert").textContent = message; };
@@ -12,18 +13,8 @@ const memberKinds = {
   active: "Paid director",
 };
 
-function configReady() {
-  if (!config.enabled || !/^sb_publishable_[a-z0-9_-]+$/i.test(config.supabasePublishableKey)) return false;
-  try {
-    const url = new URL(config.supabaseUrl);
-    const cloud = url.protocol === "https:" && /^[a-z0-9]+\.supabase\.co$/.test(url.hostname);
-    const local = url.protocol === "http:" && ["localhost","127.0.0.1"].includes(url.hostname);
-    return (cloud || local) && url.pathname === "/" && !url.username && !url.password && !url.search && !url.hash;
-  } catch { return false; }
-}
-
 async function start() {
-  if (!configReady()) return;
+  if (!stagingAccountsReady()) return;
   let createClient;
   try {
     ({createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm"));
@@ -41,6 +32,38 @@ async function start() {
   let recovery = false;
   let generation = 0;
 
+  function clearReceipt() {
+    byId("issued-code").textContent = "";
+    panel("claim-receipt", false);
+  }
+  function clearPrivatePage() {
+    hasProfile = false;
+    byId("account-id").textContent = "";
+    byId("membership").textContent = "";
+    byId("verification").textContent = "";
+    for (const id of ["profile-form","result-form","claim-form","complimentary-form","verification-form"]) byId(id).reset();
+    for (const id of ["history","history-summary"]) byId(id).replaceChildren();
+    clearReceipt();
+  }
+  function renderHistory(history) {
+    const {results,games,average,high,recordedPrizes} = summarizeHistory(history);
+    const entries = Object.entries({
+      "Linked results":results, "Games":games, "Average":average === null ? "—" : average.toFixed(1),
+      "High game":high ?? "—", "Recorded prizes":recordedPrizes === null ? "—" : formatPrize(recordedPrizes)
+    });
+    byId("history-summary").replaceChildren(...entries.map(([label,value]) => {
+      const group = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = label; dd.textContent = value; group.append(dt,dd); return group;
+    }));
+    const items = history.map(row => {
+      const li = document.createElement("li");
+      const prize = row.prize_cents == null ? "" : " · Prize " + formatPrize(row.prize_cents);
+      li.textContent = row.event_date + " · " + row.event_name + ": " + row.scratch_scores.join(" / ") + prize;
+      return li;
+    });
+    if (!items.length) items.push(Object.assign(document.createElement("li"), {textContent:"No linked results yet."}));
+    byId("history").replaceChildren(...items);
+  }
   function updatePanels() {
     panel("auth-panel", !account && !recovery);
     panel("recovery-panel", recovery);
@@ -55,41 +78,41 @@ async function start() {
   }
   async function refresh() {
     const version = ++generation;
-    const {data} = await client.auth.getUser();
+    const {data} = await client.auth.getUser().catch(() => ({data:null}));
     if (version !== generation || recovery) return;
     if (!data?.user) {
       account = null;
-      byId("profile-form").reset();
-      byId("result-form").reset();
-      byId("history").replaceChildren();
+      clearPrivatePage();
       updatePanels();
       return;
+    }
+    if (account && account.user_id !== data.user.id) {
+      account = null;
+      clearPrivatePage();
+      updatePanels();
     }
     try {
       const [info, profile, history] = await Promise.all([
         check(client.rpc("sa_account_info")),
-        check(client.from("sa_bowler_profile").select("display_name,usbc_claim,link_future_results").eq("user_id",data.user.id).maybeSingle()),
-        check(client.rpc("sa_my_registration_results")),
+        check(client.from("sa_bowler_profile").select("display_name,usbc_claim").eq("user_id",data.user.id).maybeSingle()),
+        check(client.rpc("sa_my_bowler_history")),
       ]);
       if (version !== generation || recovery) return;
       account = info;
       hasProfile = Boolean(profile);
       byId("account-id").textContent = info.user_id;
       byId("membership").textContent = memberKinds[info.membership_kind] || "No director membership";
-      byId("verification").textContent = info.verified_usbc ? "USBC number reviewed by the site owner." : "USBC number not verified.";
+      const verified = Boolean(info.verified_usbc && info.verified_usbc === profile?.usbc_claim);
+      byId("verification").textContent = verified ? "USBC number reviewed by the site owner." : "USBC number not verified.";
       const form = byId("profile-form");
       form.elements.displayName.value = profile?.display_name || "";
       form.elements.usbc.value = profile?.usbc_claim || "";
-      form.elements.linkResults.checked = Boolean(profile?.link_future_results);
-      const entries = history.length ? history.map(row => {
-        const li = document.createElement("li");
-        li.textContent = `${row.event_date} · ${row.event_name}: ${row.scratch_scores.join(" / ")}`;
-        return li;
-      }) : [Object.assign(document.createElement("li"), {textContent:"No linked results yet."})];
-      byId("history").replaceChildren(...entries);
+      renderHistory(history);
       updatePanels();
     } catch {
+      if (version !== generation || recovery) return;
       account = null;
+      clearPrivatePage();
       updatePanels();
       status("Could not load the staging account. Confirm your email and staging setup.");
     }
@@ -119,7 +142,8 @@ async function start() {
     }
     if (action === "sign-up") {
       if (password.length < 12) throw Error("Use a password with at least 12 characters.");
-      await check(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}}));
+      try { await check(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}})); }
+      catch { throw Error("Could not start signup. Check the address and try again later."); }
       status("If registration is available for this address, check your email before signing in.");
     } else {
       try { await check(client.auth.signInWithPassword({email,password})); }
@@ -154,7 +178,6 @@ async function start() {
     if (!account) return;
     const details = {
       display_name: read(form,"displayName"), usbc_claim: normalizeNumber(read(form,"usbc")),
-      link_future_results: form.elements.linkResults.checked,
     };
     if (!details.display_name) throw Error("Enter a display name.");
     const table = client.from("sa_bowler_profile");
@@ -177,21 +200,68 @@ async function start() {
     await check(client.rpc("sa_set_verified_usbc",{p_user_id:validId(read(form,"id")),p_usbc_number:usbc}));
     status(usbc ? "Review recorded." : "Verification cleared.");
   });
+  submit("claim-form", async form => {
+    const code = resultCode(read(form,"code"));
+    if (!code) throw Error("Enter the full result code from your director.");
+    const actor = account?.user_id;
+    if (!actor) return;
+    const linked = await check(client.rpc("sa_claim_bowler_result", {p_code:code}));
+    if (account?.user_id !== actor) return;
+    form.reset();
+    if (!linked) throw Error("This code could not be linked. Ask your director for a current code.");
+    await refresh();
+    if (account?.user_id === actor) status("Result linked to your private history.");
+  });
+  byId("copy-code").addEventListener("click", async () => {
+    const code = byId("issued-code").textContent;
+    if (!code) return;
+    try { await navigator.clipboard.writeText(code); status("Result code copied."); }
+    catch { status("Select the code to copy it manually."); }
+  });
   submit("result-form", async form => {
+    const actor = account?.user_id;
+    if (!actor) return;
+    clearReceipt();
     const scores = read(form,"scores").split(",").map(value => value.trim());
     if (scores.length < 1 || scores.length > 30 || scores.some(value => !/^\d{1,3}$/.test(value) || Number(value) > 300)) {
       throw Error("Enter 1–30 whole-number scores from 0 to 300.");
     }
-    await check(client.rpc("sa_record_registration_result", {
+    const receipt = await check(client.rpc("sa_prepare_bowler_result", {
       p_event_ref:read(form,"eventRef"), p_registration_ref:read(form,"regRef"), p_event_name:read(form,"eventName"),
-      p_event_date:read(form,"eventDate"), p_scratch_scores:scores.map(Number), p_usbc_number:normalizeNumber(read(form,"usbc")),
+      p_event_date:read(form,"eventDate"), p_scratch_scores:scores.map(Number), p_prize_cents:prizeCents(read(form,"prize")),
     }));
-    status("Mock result recorded.");
+    if (account?.user_id !== actor) return;
+    if (receipt?.code) {
+      byId("issued-code").textContent = receipt.code;
+      panel("claim-receipt", true);
+      status("Result saved. Give the code only to this bowler.");
+    } else {
+      status("The linked result was updated. No new code is needed.");
+    }
     form.reset();
   });
-  client.auth.onAuthStateChange(event => {
-    if (event === "PASSWORD_RECOVERY") { recovery = true; updatePanels(); }
-    else if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "INITIAL_SESSION") setTimeout(refresh,0);
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      recovery = true;
+      ++generation;
+      account = null;
+      clearPrivatePage();
+      updatePanels();
+    } else if (event === "SIGNED_OUT") {
+      ++generation;
+      account = null;
+      recovery = false;
+      clearPrivatePage();
+      updatePanels();
+    } else if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+      if (session?.user?.id && account && account.user_id !== session.user.id) {
+        ++generation;
+        account = null;
+        clearPrivatePage();
+        updatePanels();
+      }
+      setTimeout(refresh,0);
+    }
   });
 }
 start().catch(() => status("The staging account preview could not start."));
