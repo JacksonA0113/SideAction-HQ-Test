@@ -9,7 +9,7 @@ This branch is a review build. It is not merged or deployed. Use fictional bowle
 | Doubles reconciliation | [Review](docs/doubles-payout-review.md) tests each recipient and keeps brackets and refunds separate. Configurable 60/30/10 default; real payout handling is unchanged on the live site. |
 | Tournament mode | Optional singles sweeper or qualifying plus single-elimination match play, scratch or handicap, cut and seeding, roll-offs, standings and a separate payout plan. |
 | Results | Responsive black-and-gold board with event and bowler filters, brackets, scores and standings. The host's local preview is separate from the published feed. |
-| Accounts and comp memberships | [Isolated signup, confirmation and reset](docs/isolated-auth-rehearsal.md) passed. Reviewed-number login and director-only score entry are staged; live signups remain off. |
+| Accounts and comp memberships | [One-form bowler signup](docs/simple-bowler-signup.md) with full name, email, password and USBC number; [isolated confirmation and reset](docs/isolated-auth-rehearsal.md) passed. Reviewed-number login and director-only score entry are staged; live signups remain off. |
 | Private results | [Finalized host entry, private claim and correction](docs/finalized-claim-handoff.md) tested without exposing identifiers in the public results. |
 | Director billing | $10 monthly / $99 annually with a 14-day trial is staged in a disabled, mock-tested Stripe adapter. No live checkout, card collection, payment or membership grant. |
 

@@ -18,7 +18,7 @@ const loopback=url=>url.protocol==="http:"&&["localhost","127.0.0.1","[::1]"].in
 const plainOrigin=url=>url.pathname==="/"&&!url.search&&!url.hash&&!url.username&&!url.password;
 const digest=(key,scope,value)=>createHmac("sha256",key).update(scope).update("\0").update(value).digest("hex");
 
-function serviceConfig({origin,supabaseUrl,publishableKey,serverKey,rateKey}) {
+export function serviceConfig({origin,supabaseUrl,publishableKey,serverKey,rateKey}) {
   const browserOrigin=new URL(origin), api=new URL(supabaseUrl);
   const stagingHost=api.protocol==="https:"&&/^[a-z0-9]+\.supabase\.co$/.test(api.hostname)&&api.hostname!==productionHost;
   if ((!loopback(browserOrigin)&&browserOrigin.protocol!=="https:") || !plainOrigin(browserOrigin) ||
@@ -31,7 +31,7 @@ function serviceConfig({origin,supabaseUrl,publishableKey,serverKey,rateKey}) {
   return {origin:browserOrigin.origin,api:api.origin};
 }
 
-async function boundedBody(request) {
+export async function boundedBody(request) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type")||"") ||
       Number(request.headers.get("content-length"))>1024 || !request.body) return null;
   const reader=request.body.getReader(), decoder=new TextDecoder("utf-8",{fatal:true});

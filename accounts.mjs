@@ -34,6 +34,17 @@ async function start() {
   let generation = 0;
   let authFormInFlight = false;
   const usbcSignInEnabled = config.enableUsbcSignIn === true;
+  const bowlerSignupEnabled = config.enableBowlerSignup === true;
+  panel("bowler-signup-control", bowlerSignupEnabled);
+  panel("email-only-signup", !bowlerSignupEnabled);
+  function toggleSignup(open) {
+    panel("bowler-signup-form", open);
+    byId("open-bowler-signup").setAttribute("aria-expanded", String(open));
+    if (open) byId("bowler-signup-form").elements.fullName.focus();
+  }
+  byId("open-bowler-signup").addEventListener("click", () => {
+    toggleSignup(byId("bowler-signup-form").hidden);
+  });
   panel("usbc-login-panel", usbcSignInEnabled);
 
   function clearReceipt() {
@@ -147,6 +158,35 @@ async function start() {
       finally { buttons.forEach(button => { button.disabled = false; }); }
     });
   }
+  submit("bowler-signup-form", async form => {
+    if (!bowlerSignupEnabled || authFormInFlight) return;
+    authFormInFlight = true;
+    try {
+      const email = read(form,"email").toLowerCase();
+      const fullName = read(form,"fullName");
+      const usbc = normalizeNumber(read(form,"usbc"));
+      const password = form.elements.password.value;
+      if (!fullName || !usbc || password.length < 12) throw Error("Complete all four fields to sign up.");
+      const response = await fetch("/api/sideaction/bowler-signup", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email,fullName,usbc}),
+        credentials:"omit", mode:"same-origin", cache:"no-store", redirect:"error"
+      });
+      if (!response.ok) throw Error("Could not start signup. Check the fields and try again.");
+      const {draft} = await response.json();
+      if (typeof draft !== "string" || !/^[0-9a-f]{64}$/.test(draft)) throw Error("Could not start signup. Try again.");
+      try { await check(client.auth.signUp({email, password, options:{
+        emailRedirectTo:callbackUrl,data:{sa_bowler_signup_draft:draft},
+      }})); }
+      catch { throw Error("Could not start signup. Check the address and try again later."); }
+      form.reset();
+      toggleSignup(false);
+      status("If registration is available for this address, check your email to finish signup.");
+      await refresh();
+    } finally {
+      form.elements.password.value = "";
+      authFormInFlight = false;
+    }
+  });
   submit("auth-form", async (form, action) => {
     if (authFormInFlight) return;
     const email = read(form, "email");
@@ -161,6 +201,7 @@ async function start() {
     authFormInFlight = true;
     try {
       if (action === "sign-up") {
+        if (bowlerSignupEnabled) return;
         if (password.length < 12) throw Error("Use a password with at least 12 characters.");
         try { await check(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}})); }
         catch { throw Error("Could not start signup. Check the address and try again later."); }

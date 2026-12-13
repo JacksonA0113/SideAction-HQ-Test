@@ -63,8 +63,8 @@ export function createClient() {
 
 
 def login(page, email):
-    page.get_by_label("Email", exact=True).fill(email)
-    page.get_by_label("Password", exact=True).fill("mock-only-password")
+    page.locator("#auth-form").get_by_label("Email", exact=True).fill(email)
+    page.locator("#auth-form").get_by_label("Password", exact=True).fill("mock-only-password")
     page.get_by_role("button", name="Sign in", exact=True).click()
     expect(page.get_by_role("heading", name="Your profile")).to_be_visible()
 
@@ -114,8 +114,8 @@ def run():
                 body='export default {enabled:true,supabaseUrl:"https://mock.supabase.co",supabasePublishableKey:"sb_publishable_mock",enableUsbcSignIn:true};'))
             page.goto(public_url)
             page.get_by_role("link", name="Bowler account (optional)").click()
-            page.get_by_label("Email", exact=True).fill("new-bowler@example.test")
-            page.get_by_label("Password", exact=True).fill("mock-only-password")
+            page.locator("#auth-form").get_by_label("Email", exact=True).fill("new-bowler@example.test")
+            page.locator("#auth-form").get_by_label("Password", exact=True).fill("mock-only-password")
             page.get_by_role("button", name="Create an account").click()
             expect(page.get_by_text("If registration is available for this address, check your email before signing in.")).to_be_visible()
             page.get_by_role("button", name="Reset password").click()
@@ -138,7 +138,7 @@ def run():
             expect(page.get_by_text("Profile saved.")).to_be_visible()
             expect(page.locator("#profile-form").get_by_label("USBC number (required)", exact=True)).to_have_value("00-TEST0")
             page.get_by_role("button", name="Sign out").click()
-            page.get_by_label("USBC number", exact=True).fill("00-test0")
+            page.locator("#usbc-login-form").get_by_label("USBC number", exact=True).fill("00-test0")
             page.get_by_label("Bowler password").fill("mock-only-password")
             page.get_by_role("button", name="Sign in with USBC number").click()
             expect(page.get_by_text("Could not sign in with that number and password.", exact=False)).to_be_visible()
@@ -168,7 +168,7 @@ def run():
             assert len(code) == 36
             page.get_by_role("button", name="Sign out").click()
             expect(page.locator("#issued-code")).to_have_text("")
-            page.get_by_label("USBC number", exact=True).fill("00-test0")
+            page.locator("#usbc-login-form").get_by_label("USBC number", exact=True).fill("00-test0")
             page.get_by_label("Bowler password").fill("mock-only-password")
             page.get_by_role("button", name="Sign in with USBC number").click()
             expect(page.get_by_role("heading", name="Your profile")).to_be_visible()

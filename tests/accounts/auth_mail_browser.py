@@ -62,7 +62,7 @@ def mailpit_link(mail_origin, api_origin, app_origin, address, kind):
     raise AssertionError(f"No {kind} email with a valid link appeared in the local test mailbox")
 
 
-def run(base, api, mail, browser_path, offline_sdk=False, extra_check=None):
+def run(base, api, mail, browser_path, offline_sdk=False, extra_check=None, use_signup_button=False):
     app_origin, api_origin, mail_origin = map(local_origin, (base, api, mail))
     with sync_playwright() as playwright, playwright.chromium.launch(
         headless=True, executable_path=browser_path, args=["--no-sandbox"]
@@ -88,7 +88,7 @@ def run(base, api, mail, browser_path, offline_sdk=False, extra_check=None):
         address = "bowler-" + uuid4().hex[:12] + "@sideaction.example"
         original = "Test!1-" + secrets.token_urlsafe(20)
         updated = "Test!2-" + secrets.token_urlsafe(20)
-        email_field, password = (page.get_by_label(name, exact=True) for name in ("Email", "Password"))
+        email_field, password = (page.locator("#auth-form").get_by_label(name, exact=True) for name in ("Email", "Password"))
         sign_in = page.get_by_role("button", name="Sign in", exact=True)
         alert = page.locator("#alert")
         profile = page.get_by_role("heading", name="Your profile")
@@ -97,9 +97,23 @@ def run(base, api, mail, browser_path, offline_sdk=False, extra_check=None):
             email_field.fill(address)
             password.fill(passphrase)
 
-        fill_credentials(original)
-        with page.expect_response(lambda r: "/auth/v1/signup" in r.url) as signup:
-            page.get_by_role("button", name="Create an account", exact=True).click()
+        full_name = "Fictional Mobile Bowler"
+        if use_signup_button:
+            page.get_by_role("button", name="Sign Up", exact=True).click()
+            form = page.locator("#bowler-signup-form")
+            assert form.locator("input:required").count() == 4
+            form.get_by_label("Full name", exact=True).fill(full_name)
+            form.get_by_label("Email", exact=True).fill(address)
+            form.get_by_label("Password", exact=True).fill(original)
+            form.get_by_label("USBC number", exact=True).fill("SANDBOX-123")
+            with page.expect_response(lambda r: "/auth/v1/signup" in r.url) as signup:
+                form.get_by_role("button", name="Create bowler account", exact=True).click()
+            marker = signup.value.request.post_data_json.get("data")
+            assert list(marker) == ["sa_bowler_signup_draft"] and len(marker["sa_bowler_signup_draft"]) == 64
+        else:
+            fill_credentials(original)
+            with page.expect_response(lambda r: "/auth/v1/signup" in r.url) as signup:
+                page.get_by_role("button", name="Create an account", exact=True).click()
         assert signup.value.ok, f"Signup returned {signup.value.status}"
         expect(alert).to_contain_text("check your email")
         link = mailpit_link(mail_origin, api_origin, app_origin, address, "signup")
@@ -116,17 +130,33 @@ def run(base, api, mail, browser_path, offline_sdk=False, extra_check=None):
         ), "Sign-in did not fail for an unconfirmed email"
         print("PASS: The password does not sign in before email confirmation.", flush=True)
 
-        page.goto(link, wait_until="domcontentloaded")
-        expect(profile).to_be_visible(timeout=10000)
-        name = page.get_by_label("Display name")
+        if use_signup_button:
+            # Confirm in a fresh browser context with no local draft, then sign in
+            # on the original device. The verified profile needs no second form.
+            other = browser.new_context()
+            other.route("**/*",route)
+            other.new_page().goto(link,wait_until="domcontentloaded")
+            other.close()
+            fill_credentials(original)
+            sign_in.click()
+            expect(profile).to_be_visible(timeout=10000)
+            expect(page.get_by_label("Display name",exact=True)).to_have_value(full_name)
+            expect(page.get_by_label("USBC number (required)")).to_have_value("SANDBOX-123")
+            expect(page.locator("#profile-setup-note")).to_be_hidden()
+            print("PASS: a fresh browser confirmed the email and all signup details linked automatically.", flush=True)
+        else:
+            page.goto(link, wait_until="domcontentloaded")
+            expect(profile).to_be_visible(timeout=10000)
+            name = page.get_by_label("Display name")
+            usbc = page.get_by_label("USBC number (required)")
+            name.fill(full_name)
+            page.get_by_role("button", name="Save profile").click()
+            assert usbc.evaluate("(field) => field.validity.valueMissing")
+            usbc.fill("SANDBOX-123")
+            page.get_by_role("button", name="Save profile").click()
+            expect(alert).to_contain_text("Profile saved.")
+            print("PASS: The actual link confirms the account; the test profile saves with a required USBC number.", flush=True)
         usbc = page.get_by_label("USBC number (required)")
-        name.fill("Fictional Mobile Bowler")
-        page.get_by_role("button", name="Save profile").click()
-        assert usbc.evaluate("(field) => field.validity.valueMissing")
-        usbc.fill("SANDBOX-123")
-        page.get_by_role("button", name="Save profile").click()
-        expect(alert).to_contain_text("Profile saved.")
-        print("PASS: The actual link confirms the account; the test profile saves with a required USBC number.", flush=True)
 
         sign_out = page.get_by_role("button", name="Sign out", exact=True)
         sign_out.click()
@@ -157,4 +187,5 @@ def run(base, api, mail, browser_path, offline_sdk=False, extra_check=None):
 if __name__ == "__main__":
     run(os.environ["SIDEACTION_AUTH_TEST_PAGE"], os.environ["SIDEACTION_AUTH_TEST_API"],
         os.environ["SIDEACTION_AUTH_TEST_MAILBOX"], os.environ.get("CHROMIUM_PATH"),
-        offline_sdk=os.environ.get("SIDEACTION_AUTH_TEST_OFFLINE_SDK") == "1")
+        offline_sdk=os.environ.get("SIDEACTION_AUTH_TEST_OFFLINE_SDK") == "1",
+        use_signup_button=os.environ.get("SIDEACTION_AUTH_TEST_SIGNUP_BUTTON") == "1")

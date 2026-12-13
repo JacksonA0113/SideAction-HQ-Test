@@ -98,8 +98,8 @@ def run(base):
         plan_info = page.get_by_text("Billing is not activated in this preview.", exact=False)
 
         def login(email):
-            page.get_by_label("Email", exact=True).fill(email)
-            page.get_by_label("Password", exact=True).fill("mock-password-only")
+            page.locator("#auth-form").get_by_label("Email", exact=True).fill(email)
+            page.locator("#auth-form").get_by_label("Password", exact=True).fill("mock-password-only")
             page.get_by_role("button", name="Sign in", exact=True).click()
             expect(page.get_by_role("heading", name="Your profile")).to_be_visible()
 

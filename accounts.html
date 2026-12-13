@@ -44,6 +44,18 @@
 
   <section id="auth-panel" hidden>
     <h2>Sign in or create a free account</h2>
+    <div id="bowler-signup-control" hidden>
+      <p><button type="button" id="open-bowler-signup" aria-expanded="false" aria-controls="bowler-signup-form">Sign Up</button></p>
+      <form id="bowler-signup-form" hidden>
+        <h3>Create a free bowler account</h3>
+        <label>Full name <input name="fullName" autocomplete="name" maxlength="80" required></label>
+        <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+        <label>USBC number <input name="usbc" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9\-]{2,31}" spellcheck="false" autocapitalize="characters" required></label>
+        <p class="note">Confirm your email to finish. Your registration information stays private. Guests can still enter events and view results without signing up.</p>
+        <button type="submit">Create bowler account</button>
+      </form>
+    </div>
     <div id="usbc-login-panel" hidden>
       <h3>Bowler sign-in</h3>
       <form id="usbc-login-form">
@@ -59,7 +71,7 @@
       <label>Email <input name="email" type="email" autocomplete="username" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit" value="sign-in">Sign in</button>
-      <button type="submit" value="sign-up" class="secondary">Create an account</button>
+      <button id="email-only-signup" type="submit" value="sign-up" class="secondary" hidden>Create an account</button>
       <button type="submit" value="recover" class="secondary" formnovalidate>Reset password</button>
     </form>
   </section>

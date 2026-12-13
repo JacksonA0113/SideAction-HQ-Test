@@ -3,6 +3,7 @@
 export default Object.freeze({
   enabled: false,
   enableUsbcSignIn: false,
+  enableBowlerSignup: false,
   supabaseUrl: "",
   supabasePublishableKey: "",
 });
