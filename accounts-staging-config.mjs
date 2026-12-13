@@ -2,6 +2,7 @@
 // Do not add a secret, service-role key, Stripe key, or a real identity here.
 export default Object.freeze({
   enabled: false,
+  enableUsbcSignIn: false,
   supabaseUrl: "",
   supabasePublishableKey: "",
 });

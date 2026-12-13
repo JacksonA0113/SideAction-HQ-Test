@@ -9,7 +9,8 @@ This branch is a review build. It is not merged or deployed. Use fictional bowle
 | Doubles reconciliation | [Review](docs/doubles-payout-review.md) tests each recipient and keeps brackets and refunds separate. Configurable 60/30/10 default; real payout handling is unchanged on the live site. |
 | Tournament mode | Optional singles sweeper or qualifying plus single-elimination match play, scratch or handicap, cut and seeding, roll-offs, standings and a separate payout plan. |
 | Results | Responsive black-and-gold board with event and bowler filters, brackets, scores and standings. The host's local preview is separate from the published feed. |
-| Accounts and comp memberships | Isolated staging preview, required private USBC number for bowler accounts, one-time result linking, and private scores and prizes. No live signup or director account has been enabled. |
+| Accounts and comp memberships | [Isolated signup, confirmation and reset](docs/isolated-auth-rehearsal.md) passed. Reviewed-number login and director-only score entry are staged; live signups remain off. |
+| Private results | [Finalized host entry, private claim and correction](docs/finalized-claim-handoff.md) tested without exposing identifiers in the public results. |
 | Director billing | $10 monthly / $99 annually with a 14-day trial is staged in a disabled, mock-tested Stripe adapter. No live checkout, card collection, payment or membership grant. |
 
 ## Review steps
@@ -27,4 +28,4 @@ npm --prefix tests/accounts ci && npm --prefix tests/accounts test
 CHROMIUM_BIN=/path/to/chromium python tests/accounts/browser_smoke.py
 ```
 
-Before real director onboarding, verify staging identity and payment-provider integration, separate each director’s live results and workspaces, and confirm the exact event format and payout rules for the pilot. The staged tournament mode does not include team, stepladder or best-of-series matches. The test-branch Eliminator uses strict 1:6, so 24 entries pay four places.
+Before real director onboarding, verify hosted staging and payment-provider integration, separate each director’s live results and workspaces, and confirm the exact event format and payout rules for the pilot. The staged tournament mode does not include team, stepladder or best-of-series matches. The test-branch Eliminator uses strict 1:6, so 24 entries pay four places.

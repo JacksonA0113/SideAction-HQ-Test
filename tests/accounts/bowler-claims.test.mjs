@@ -6,7 +6,10 @@ import { prizeCents, resultCode, summarizeHistory } from "../../bowler-history.m
 import { stagingAccountsReady } from "../../accounts-config.mjs";
 
 const dir = new URL("../../supabase/migrations/", import.meta.url);
-const migrations = readdirSync(dir).filter(n => n.endsWith(".sql")).sort();
+// This suite verifies migration from the pre-USBC-required fixture to the
+// specific migration that introduces that required field.
+const through = "20261211210103_require_bowler_usbc.sql";
+const migrations = readdirSync(dir).filter(n => n.endsWith(".sql") && n <= through).sort();
 const users = Object.fromEntries(["owner","director","bowler","other","unconfirmed"].map((k,i) =>
   [k,"9e000000-0000-4000-8000-00000000000"+(i+1)]));
 const draft = ["mock-event", "mock-entry", "Fictional Five-Game Sweeper", "2026-12-11", [180,190,200,210,220], 2550];

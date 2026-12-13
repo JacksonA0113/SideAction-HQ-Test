@@ -15,7 +15,7 @@ export function createClient() {
     'bowler@example.test': 'f1000000-0000-4000-8000-000000000003',
     'other@example.test': 'f1000000-0000-4000-8000-000000000004',
   };
-  const profiles = new Map();
+  const profiles = new Map(), verified = new Map();
   const mockCode = '265b43bb-3000-42e8-a88e-45d11b9d91a7';
   let user, role, handler, complimentary = false, entry, claimant;
   const ok = data => Promise.resolve({data,error:null});
@@ -29,6 +29,10 @@ export function createClient() {
         role=email==='owner@example.test'?'owner':'none';
         user={id:ids[email]}; handler('SIGNED_IN', {user}); return ok({});
       },
+      setSession(tokens){
+        if(tokens.access_token!=='mock-access' || tokens.refresh_token!=='mock-refresh')return Promise.resolve({error:{message:'bad fixture token'}});
+        role='none'; user={id:ids['bowler@example.test']}; handler('SIGNED_IN', {user}); return ok({});
+      },
       signOut(){user=null; handler('SIGNED_OUT'); return ok({});}
     },
     from(){
@@ -39,7 +43,8 @@ export function createClient() {
       };
     },
     rpc(name, args) {
-      if(name==='sa_account_info')return ok({user_id:user.id,membership_kind:role,verified_usbc:null});
+      if(name==='sa_account_info')return ok({user_id:user.id,membership_kind:role,verified_usbc:verified.get(user.id)||null});
+      if(name==='sa_set_verified_usbc'){verified.set(args.p_user_id,args.p_usbc_number); return ok(null);}
       if(name==='sa_my_bowler_history')return ok(user.id===claimant&&entry?[entry]:[]);
       if(name==='sa_set_complimentary'){const changed=complimentary!==args.p_grant; complimentary=args.p_grant; return ok(changed);}
       if(name==='sa_prepare_bowler_result'){
@@ -76,6 +81,18 @@ def run():
             page.on("pageerror", lambda err: errors.append(str(err)))
             url = f"http://127.0.0.1:{server.server_port}/accounts.html"
             sdk_requests = []
+            number_attempts = []
+            reviewed = False
+
+            def intercept_number_login(route):
+                payload = route.request.post_data_json
+                number_attempts.append(payload)
+                if reviewed and payload == {"number":"00-TEST0","password":"mock-only-password"}:
+                    route.fulfill(status=200, json={"ok":True,"access_token":"mock-access","refresh_token":"mock-refresh"})
+                else:
+                    route.fulfill(status=401,json={"ok":False,"error":"Could not sign in with that number and password."})
+
+            page.route("**/api/sideaction/usbc-sign-in",intercept_number_login)
             public_url = f"http://127.0.0.1:{server.server_port}/results.html?local=1"
 
             def intercept_sdk(route):
@@ -90,10 +107,11 @@ def run():
             expect(page.get_by_role("link", name="Continue to public results as a guest")).to_be_visible()
             expect(page.get_by_text("Staging is not configured. Sign-in and billing are off.")).to_be_visible()
             expect(page.get_by_role("button", name="Sign in", exact=True)).to_have_count(0)
+            expect(page.get_by_role("button", name="Sign in with USBC number")).to_have_count(0)
             assert sdk_requests == []
             page.route("**/accounts-staging-config.mjs", lambda route: route.fulfill(
                 status=200, content_type="application/javascript",
-                body='export default {enabled:true,supabaseUrl:"https://mock.supabase.co",supabasePublishableKey:"sb_publishable_mock"};'))
+                body='export default {enabled:true,supabaseUrl:"https://mock.supabase.co",supabasePublishableKey:"sb_publishable_mock",enableUsbcSignIn:true};'))
             page.goto(public_url)
             page.get_by_role("link", name="Bowler account (optional)").click()
             page.get_by_label("Email", exact=True).fill("new-bowler@example.test")
@@ -120,8 +138,20 @@ def run():
             expect(page.get_by_text("Profile saved.")).to_be_visible()
             expect(page.locator("#profile-form").get_by_label("USBC number (required)", exact=True)).to_have_value("00-TEST0")
             page.get_by_role("button", name="Sign out").click()
+            page.get_by_label("USBC number", exact=True).fill("00-test0")
+            page.get_by_label("Bowler password").fill("mock-only-password")
+            page.get_by_role("button", name="Sign in with USBC number").click()
+            expect(page.get_by_text("Could not sign in with that number and password.", exact=False)).to_be_visible()
+            expect(page.get_by_label("Bowler password")).to_have_value("")
             login(page, "owner@example.test")
             expect(page.get_by_role("heading", name="Owner controls")).to_be_visible()
+            expect(page.get_by_text("Director access is ready. If you also bowl", exact=False)).to_be_visible()
+            page.get_by_label("Account reference to review").fill("f1000000-0000-4000-8000-000000000003")
+            page.get_by_label("Externally checked number").fill("00-TEST0")
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Mark reviewed").click()
+            expect(page.get_by_text("Review recorded.")).to_be_visible()
+            reviewed = True
             page.get_by_label("Account reference", exact=True).fill("f1000000-0000-4000-8000-000000000003")
             page.once("dialog", lambda dialog: dialog.accept())
             page.get_by_role("button", name="Grant complimentary lifetime access").click()
@@ -138,7 +168,11 @@ def run():
             assert len(code) == 36
             page.get_by_role("button", name="Sign out").click()
             expect(page.locator("#issued-code")).to_have_text("")
-            login(page, "bowler@example.test")
+            page.get_by_label("USBC number", exact=True).fill("00-test0")
+            page.get_by_label("Bowler password").fill("mock-only-password")
+            page.get_by_role("button", name="Sign in with USBC number").click()
+            expect(page.get_by_role("heading", name="Your profile")).to_be_visible()
+            expect(page.get_by_text("Your verified USBC number can sign in to SideAction HQ.")).to_be_visible()
             expect(page.get_by_text("No linked results yet.")).to_be_visible()
             page.get_by_label("Result code").fill(code)
             page.get_by_role("button", name="Link my result").click()
@@ -160,7 +194,8 @@ def run():
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
             assert not errors, errors
             assert len(sdk_requests) == 1, sdk_requests
-            print("Passed: guest path, disabled default, required USBC number, signup/reset, owner-issued code, private five-game scores and prizes, no code reuse or account cross-over.")
+            assert number_attempts == [{"number":"00-TEST0","password":"mock-only-password"}]*2
+            print("Passed: guest path, director email without USBC, unverified USBC denial, reviewed-number login, signup/reset, private five-game scores and prizes, no code reuse or account cross-over.")
             browser.close()
     finally:
         server.shutdown()

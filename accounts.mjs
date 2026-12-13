@@ -33,6 +33,8 @@ async function start() {
   let recovery = false;
   let generation = 0;
   let authFormInFlight = false;
+  const usbcSignInEnabled = config.enableUsbcSignIn === true;
+  panel("usbc-login-panel", usbcSignInEnabled);
 
   function clearReceipt() {
     byId("issued-code").textContent = "";
@@ -111,10 +113,17 @@ async function start() {
       byId("account-id").textContent = info.user_id;
       byId("membership").textContent = memberKinds[info.membership_kind] || "No director membership";
       const verified = Boolean(info.verified_usbc && info.verified_usbc === profile?.usbc_claim);
-      byId("verification").textContent = verified ? "USBC number reviewed by the site owner." : "USBC number not verified.";
+      byId("verification").textContent = verified
+        ? (usbcSignInEnabled ? "Your verified USBC number can sign in to SideAction HQ." : "USBC number reviewed by the site owner.")
+        : "USBC number not verified. A self-reported number cannot be used to sign in.";
+      byId("profile-setup-note").textContent = info.membership_kind === "none"
+        ? "Add your USBC number to finish setup and unlock your private results."
+        : "Director access is ready. If you also bowl, add a USBC number to this same account.";
+
       const form = byId("profile-form");
       form.elements.displayName.value = profile?.display_name || "";
       form.elements.usbc.value = profile?.usbc_claim || "";
+      form.elements.usbc.readOnly = verified;
       renderHistory(history);
       updatePanels();
     } catch {
@@ -139,6 +148,7 @@ async function start() {
     });
   }
   submit("auth-form", async (form, action) => {
+    if (authFormInFlight) return;
     const email = read(form, "email");
     if (!form.elements.email.checkValidity()) { form.elements.email.reportValidity(); return; }
     const password = form.elements.password.value;
@@ -164,6 +174,32 @@ async function start() {
     } finally {
       authFormInFlight = false;
     }
+  });
+  submit("usbc-login-form", async form => {
+    if (!usbcSignInEnabled || authFormInFlight) return;
+    const password = form.elements.password.value;
+    form.elements.password.value = "";
+    const number = normalizeNumber(read(form, "number"));
+    const denied = "Could not sign in with that number and password. Use email to finish setup or recover your account.";
+    authFormInFlight = true;
+    try {
+      const response = await fetch("/api/sideaction/usbc-sign-in", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({number, password}),
+        cache: "no-store", credentials: "omit", mode: "same-origin", redirect: "error",
+      });
+      if (!response.ok) throw Error(denied);
+      const session = await response.json();
+      if (session.ok !== true || typeof session.access_token !== "string" || typeof session.refresh_token !== "string") throw Error(denied);
+      await check(client.auth.setSession({access_token: session.access_token, refresh_token: session.refresh_token}));
+    } catch {
+      throw Error(denied);
+    } finally {
+      authFormInFlight = false;
+    }
+    form.reset();
+    status("Signed in.");
+    await refresh();
   });
   submit("recovery-form", async form => {
     const password = form.elements.password.value;

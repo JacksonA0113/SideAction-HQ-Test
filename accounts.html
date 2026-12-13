@@ -44,7 +44,17 @@
 
   <section id="auth-panel" hidden>
     <h2>Sign in or create a free account</h2>
-    <p class="note">Use a test email. After confirming it, enter your USBC number to finish setting up your bowler account.</p>
+    <div id="usbc-login-panel" hidden>
+      <h3>Bowler sign-in</h3>
+      <form id="usbc-login-form">
+        <label>USBC number <input name="number" minlength="3" maxlength="32" autocapitalize="characters" autocomplete="username" spellcheck="false" required></label>
+        <label>Bowler password <input name="password" type="password" maxlength="256" autocomplete="current-password" required></label>
+        <button type="submit">Sign in with USBC number</button>
+      </form>
+      <p class="note">Use the number the site owner already verified. If you're setting up your profile or need a password reset, use your private email below.</p>
+      <h3>Email sign-in, setup, and recovery</h3>
+    </div>
+    <p class="note">Directors can sign in with email and never need a USBC number unless they also want to bowl. Use a test email to create or recover an account.</p>
     <form id="auth-form">
       <label>Email <input name="email" type="email" autocomplete="username" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -70,7 +80,7 @@
     <form id="profile-form">
       <label>Display name <input name="displayName" maxlength="80" required></label>
       <label>USBC number (required) <input name="usbc" minlength="3" maxlength="32" autocapitalize="characters" spellcheck="false" required></label>
-      <p class="note">Your number is private. It is not your password or a result code.</p>
+      <p class="note">Your number stays private and cannot claim scores. After the site owner verifies it, it can be your SideAction HQ sign-in ID. Use the password you set here, not a USBC password.</p>
       <button type="submit">Save profile</button>
     </form>
     <button type="button" id="sign-out" class="secondary">Sign out</button>
@@ -91,6 +101,7 @@
   <section id="director-panel" hidden>
     <h2>Record a mock result</h2>
     <p class="note">Use the same event and entry references if correcting scores. Saving an unclaimed result replaces its code. This does not publish results or send payouts.</p>
+    <p><a href="index.html">Open the director’s registration and score entry</a></p>
     <form id="result-form">
       <label>Event reference <input name="eventRef" maxlength="80" required></label>
       <label>Registration reference <input name="regRef" maxlength="80" required></label>
@@ -118,7 +129,7 @@
     <form id="verification-form">
       <label>Account reference to review <input name="id" maxlength="36" spellcheck="false" required></label>
       <label>Externally checked number <input name="usbc" maxlength="32" autocapitalize="characters" spellcheck="false"></label>
-      <p class="note">Only mark a number reviewed after an independent membership check. This preview cannot check with USBC.</p>
+      <p class="note">Only mark a number reviewed after independently checking the exact account and membership number. A review enables number sign-in; this preview cannot check with USBC.</p>
       <button type="submit" value="verify">Mark reviewed</button>
       <button type="submit" value="clear" class="secondary">Clear verification</button>
     </form>
