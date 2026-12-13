@@ -6,6 +6,7 @@ This branch is a review build. It is not merged or deployed. Use fictional bowle
 |---|---|
 | Score entry | Set 3–30 games per session. Pick a lane and game, enter and correct scores, and see scored/missing counts. The settings and scores survive reload. |
 | Side action | Brackets, Eliminators and side pots keep their three-game window. Blind Draw Doubles still uses Game 2. Extra tournament games do not change side-event fees or payouts. |
+| Doubles reconciliation | [Review](docs/doubles-payout-review.md) tests each recipient and keeps brackets and refunds separate. Configurable 60/30/10 default; real payout handling is unchanged on the live site. |
 | Tournament mode | Optional singles sweeper or qualifying plus single-elimination match play, scratch or handicap, cut and seeding, roll-offs, standings and a separate payout plan. |
 | Results | Responsive black-and-gold board with event and bowler filters, brackets, scores and standings. The host's local preview is separate from the published feed. |
 | Accounts and comp memberships | Isolated staging preview, required private USBC number for bowler accounts, one-time result linking, and private scores and prizes. No live signup or director account has been enabled. |
