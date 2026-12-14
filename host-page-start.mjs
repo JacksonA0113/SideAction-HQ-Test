@@ -1,8 +1,9 @@
 import {config, stagingAccountsReady} from './accounts-config.mjs';
 import {formatPrize, resultCode} from './bowler-history.mjs';
+import {createEventBoardControls, isEventBoardId, SUPABASE_BOARD_SDK} from './event-boards.mjs';
 
 const directorKinds = new Set(['owner','complimentary','trialing','active']);
-const sdk = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+const sdk = SUPABASE_BOARD_SDK;
 const stageAuth = {flowType:'pkce',storageKey:'sideaction-hq-staging-auth-v1'};
 
 function part(tag,text) {
@@ -41,13 +42,44 @@ async function isolatedClaims() {
     if (info.error || info.data?.user_id !== user.id || !directorKinds.has(info.data.membership_kind)) return null;
     return user.id;
   }
+  const eventBoard = config.enableEventBoards === true ? createEventBoardControls({
+    client, director, part,
+    getSource() {
+      const source = publicData();
+      return source && {source, roster:data.people.map(p=>({name:p.name, scores:sessionScores(p)}))};
+    },
+    getSession(create) {
+      if (!isEventBoardId(data.publicBoardSessionRef) && create) {
+        data.publicBoardSessionRef = crypto.randomUUID();
+        save();
+        if (read('sideaction-v9', {})?.publicBoardSessionRef !== data.publicBoardSessionRef)
+          throw Error('Event identity did not persist.');
+      }
+      return data.publicBoardSessionRef || null;
+    }
+  }) : null;
+  // Session tools are recreated on every open. Move the same director controls
+  // into the new panel, and clear any prior link after leaving or resetting.
+  const attachEventBoard = () => {
+    if (eventBoard) document.getElementById('event-board-mount')?.append(eventBoard.root);
+  };
+  document.addEventListener('sideaction:session-tools-opened', attachEventBoard);
+  document.addEventListener('sideaction:session-reset', () => {
+    if (eventBoard) eventBoard.setActor(null);
+    void refreshHostGate();
+  });
+  attachEventBoard();
   let gateRevision = 0;
   async function refreshHostGate({hide = false} = {}) {
     const ticket = ++gateRevision;
-    if (hide) hostAccess("pending","Checking director access…");
+    if (hide) {
+      hostAccess("pending","Checking director access…");
+      if (!document.getElementById('event-board-mount')) eventBoard?.root.remove();
+    }
     let id;
     try { id = await director(); } catch {}
     if (ticket !== gateRevision) return false;
+    eventBoard?.setActor(id);
     if (id) hostAccess("allowed");
     else hostAccess("blocked","Only confirmed directors can register bowlers or enter scores. Bowler accounts can view and claim results.");
     return Boolean(id);
@@ -155,7 +187,10 @@ async function isolatedClaims() {
     if (['SIGNED_OUT','SIGNED_IN','USER_UPDATED'].includes(event)) {
       ++epoch;
       document.getElementById('private-handoff12')?.replaceChildren();
-      if (event === 'SIGNED_OUT') hostAccess("blocked","Sign in as a director to enter scores.");
+      if (event === 'SIGNED_OUT') {
+        eventBoard?.setActor(null);
+        hostAccess("blocked","Sign in as a director to enter scores.");
+      }
       setTimeout(async () => {
         if (await refreshHostGate() && !document.getElementById('stats12')?.hidden) await render();
       },0);

@@ -2,7 +2,8 @@
 
 const el = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const localPreview = params.get('local') === '1';
+const eventRoute = params.has('board'), eventId = params.get('board');
+const localPreview = !eventRoute && params.get('local') === '1';
 const isPrint = params.get('print') === '1';
 const boardKey = 'sideaction-v10-public';
 const themeKey = 'sideaction-theme13';
@@ -320,6 +321,7 @@ function showBoard(next) {
   if (signature === boardSignature) return;
   boardSignature = signature;
   board = next;
+  if (eventRoute) el('board-title').textContent = next?.title || 'Event results';
   if (!next) {
     setOptions(el('event'), [['','All events']]);
     renderStats();
@@ -384,10 +386,46 @@ window.addEventListener('afterprint', () => {
     window.addEventListener('storage', event => { if (event.key === boardKey || event.key === null) updateLocal(); });
   } else {
     try {
-      await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
-      await loadScript('cloud.js');
-      await updatePublic();
-      if (!isPrint) setInterval(updatePublic, 5000);
+      const {config,stagingAccountsReady} = await import('./accounts-config.mjs');
+      if (eventRoute) {
+        const {isEventBoardId,SUPABASE_BOARD_SDK} = await import('./event-boards.mjs');
+        // Named event links never silently fall back to the old shared league board.
+        if (!isEventBoardId(eventId) || params.getAll('board').length !== 1)
+          return setStatus('This event results link is not valid.');
+        if (!stagingAccountsReady() || config.enableEventBoards !== true)
+          return setStatus('Individual event results are unavailable here.');
+        const {createClient} = await import(SUPABASE_BOARD_SDK);
+        const guest = createClient(config.supabaseUrl,config.supabasePublishableKey,{
+          auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+        });
+        // Current event only: do not imply that this board contains private or historical stats.
+        for (const id of ['leaderboards','hall13']) {
+          el(id).hidden = true;
+          document.querySelector('.jump a[href="#' + id + '"]').hidden = true;
+        }
+        const updateEvent = async () => {
+          try {
+            const {data,error} = await guest.rpc('sa_read_event_board',{p_board_id:eventId});
+            if (error) throw error;
+            showBoard(data ?? null);
+            const when = data ? new Date(data.updated).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '';
+            setStatus(data ? 'Published event results · ' + when : 'No public results for this event.');
+          } catch {
+            setStatus(board ? 'Unable to refresh · showing the last published results' : 'Event results are temporarily unavailable.');
+          }
+        };
+        await updateEvent();
+        if (!isPrint) setInterval(updateEvent,5000);
+      } else if (config.enabled) {
+        setStatus('Open an event results link from its director.');
+        el('out').replaceChildren(empty('No sign-in is needed to view a published event.'));
+      } else {
+        // The established printed league QR still resolves here without a board ID.
+        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+        await loadScript('cloud.js');
+        await updatePublic();
+        if (!isPrint) setInterval(updatePublic, 5000);
+      }
     } catch { setStatus('Published results are temporarily unavailable'); }
   }
   if (isPrint) window.print();
