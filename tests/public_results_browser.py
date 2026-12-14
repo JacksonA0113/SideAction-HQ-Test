@@ -53,6 +53,9 @@ def main():
         errors, calls = [], []
         public_data = json.loads(json.dumps(FIXTURE))
         public_data["people"][0]["name"] = "Public Amber"
+        adjusted = {**MATCH, "sa":210, "sb":195, "ha":225, "hb":235, "w":"Bobby Test"}
+        public_data["events"]["Handicap Brackets"] = {"brackets":[[[adjusted],[MATCH],[MATCH]]]}
+        public_data["events"]["Handicap Reverse Brackets"] = {"brackets":[[[adjusted],[MATCH],[MATCH]]]}
         def route_network(route):
             url = route.request.url
             if url.startswith(origin) or url.startswith("data:"):
@@ -125,6 +128,13 @@ def main():
         writer.close()
         page.goto(origin + "/results.html")
         expect(page.get_by_role("status")).to_contain_text("Published results")
+        for label, first_game in [("Handicap Brackets", "Game 1"), ("Handicap Reverse Brackets", "Game 3")]:
+            page.locator("#event").select_option(label)
+            first = page.locator(".round").first
+            expect(first.get_by_role("heading", name=first_game, exact=True)).to_be_visible()
+            expect(first.locator(".match strong")).to_have_text(["225 handicap", "235 handicap"])
+            expect(first.get_by_text("Winner: Bobby Test", exact=True)).to_be_visible()
+            expect(page.locator(".round").nth(1).locator(".match strong")).to_have_text(["240 scratch", "206 scratch"])
         page.locator("#event").select_option("__bowlers")
         expect(page.locator(".score-person > strong").first).to_have_text("Public Amber")
         assert calls == ["read stub"], calls

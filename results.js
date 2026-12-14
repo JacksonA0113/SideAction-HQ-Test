@@ -86,9 +86,12 @@ function bracketCard(name, brackets, query) {
       column.append(node('h4', 'Game ' + game));
       round.forEach(match => {
         const box = node('div', null, 'match' + (g === rounds.length - 1 && (match.w || match.split) ? ' won' : ''));
-        for (const [bowler, score] of [[match.a, match.sa], [match.b, match.sb]]) {
+        const handicap = name.startsWith('Handicap ');
+        for (const [bowler, scratch, adjusted] of [[match.a, match.sa, match.ha], [match.b, match.sb, match.hb]]) {
           const line = node('div', null, 'line');
-          line.append(node('span', bowler || 'Pending'), node('strong', shown(score)));
+          const score = handicap && validScore(adjusted) ? shown(adjusted) + ' handicap'
+            : handicap && validScore(scratch) ? shown(scratch) + ' scratch' : shown(scratch);
+          line.append(node('span', bowler || 'Pending'), node('strong', score));
           box.append(line);
         }
         if (match.w || match.split) box.append(node('small', match.split ? 'Split' : 'Winner: ' + match.w));
