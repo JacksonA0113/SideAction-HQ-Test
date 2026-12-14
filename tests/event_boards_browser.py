@@ -134,6 +134,29 @@ def run(base):
         host_a.wait_for_function("ready()")
         assert publish(host_a,"Fictional Event A")==url_a
 
+        # Rehearse a director changing devices while guests keep the original QR.
+        with host_a.expect_download() as backup:
+            host_a.get_by_role("button",name="Download private backup").click()
+        restored = new_page(A)
+        restored.goto(base+"/")
+        expect(restored.locator("html")).to_have_attribute("data-host-access","allowed")
+        restored.wait_for_function("ready()")
+        restored.locator("#v10tools").click()
+        with restored.expect_navigation(wait_until="domcontentloaded"):
+            restored.locator("#restore10").set_input_files({
+                "name": "private-fixture-backup.json", "mimeType": "application/json",
+                "buffer": backup.value.path().read_bytes(),
+            })
+        expect(restored.locator("html")).to_have_attribute("data-host-access","allowed")
+        restored.wait_for_function("ready()")
+        restored.locator("#c").click()
+        restored.get_by_role("button",name="Game 1",exact=True).click()
+        set_score(restored,"Fictional Bowler A",1,212)
+        assert publish(restored,"Fictional Event A")==url_a
+        expect(guest_a.locator(".score-person").get_by_text("212",exact=True)).to_be_visible(timeout=8000)
+        expect(guest_b.locator(".score-person").get_by_text("195",exact=True)).to_be_visible()
+        print("PASS: restored private backup in a fresh director browser and updated the original guest link, without affecting the other event.")
+
         host_a.locator("#t").click()
         host_a.get_by_role("button",name="Start New Session").click()
         expect(host_a.locator("html")).to_have_attribute("data-host-access","allowed")
