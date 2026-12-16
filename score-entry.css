@@ -1,0 +1,13 @@
+#central #gameButtons > button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  margin: 0;
+}
+#central #laneTiles > button { padding-inline: .3rem; }
+#central #laneTiles > button[aria-pressed="true"],
+#central #gameButtons > button[aria-pressed="true"] {
+  color: #17120a;
+  background: #f4c35d;
+  border-color: #b88a37;
+}
+#central #laneTiles > button > small { color: inherit; }
