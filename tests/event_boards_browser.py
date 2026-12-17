@@ -76,6 +76,7 @@ def run(base):
         def add_bowler(page,name):
             page.locator("#rn").fill(name)
             page.locator("#rh").fill("15")
+            page.get_by_label("Lane number").fill("7")
             page.locator("#checkq").check()
             page.get_by_role("button",name="Save bowler").click()
         def entry(page,name,score):
@@ -124,7 +125,17 @@ def run(base):
         expect(guest_b.locator(".score-person").get_by_text("195",exact=True)).to_be_visible()
         expect(guest_b.get_by_text("Fictional Bowler A",exact=True)).to_have_count(0)
 
+        entry_id = host_a.evaluate("data.people[0].claimEntryId")
+        host_a.locator("#r").click()
+        host_a.locator("#registration tr").filter(has_text="Fictional Bowler A").get_by_role("button", name="Edit").click()
+        host_a.get_by_label("Lane number").fill("8")
+        host_a.get_by_role("button", name="Save bowler").click()
+        assert host_a.evaluate("data.people[0].claimEntryId") == entry_id and entry_id
         host_a.locator("#c").click()
+        host_a.locator("[data-lane='7']").tap()
+        expect(host_a.get_by_role("spinbutton", name="Fictional Bowler A Game 1 scratch score")).to_have_count(0)
+        host_a.locator("[data-lane='8']").tap()
+        expect(host_a.get_by_role("spinbutton", name="Fictional Bowler A Game 1 scratch score")).to_have_value("210")
         set_score(host_a,"Fictional Bowler A",1,211)
         assert publish(host_a,"Fictional Event A")==url_a
         expect(guest_a.locator(".score-person").get_by_text("211",exact=True)).to_be_visible(timeout=8000)
@@ -175,7 +186,7 @@ def run(base):
         guest_b.goto(base+"/results.html")
         expect(guest_b.locator("#status")).to_contain_text("Open an event results link")
         assert len(boards)==3
-        private=re.compile(r"claimEntryId|email|usbc|history|ledger|director_id")
+        private=re.compile(r'claimEntryId|email|usbc|history|ledger|director_id|"lane"')
         assert not any(private.search(json.dumps(board)) for board in boards.values())
         assert not unexpected, unexpected
         assert not errors, errors

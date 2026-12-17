@@ -57,6 +57,7 @@ def run(base):
         for i, name in enumerate(names):
             page.locator("#rn").fill(name)
             page.locator("#rh").fill(str(24 + i))
+            page.get_by_label("Lane number").fill(str(i % 2 + 7))
             for event in "bsuvdhqxy":
                 page.locator(f"#check{event}").check()
             page.get_by_role("button", name="Save bowler").click()
@@ -64,15 +65,11 @@ def run(base):
 
         page.locator("#c").click()
         expect(page.get_by_role("group", name="Games").get_by_role("button")).to_have_count(3)
-        page.locator("#laneCount").fill("2")
+        page.locator("#laneCount").fill("8")
         page.locator("#laneCount").press("Tab")
-        expect(page.get_by_role("group", name="Lanes").get_by_role("button")).to_have_count(4)
-        page.get_by_text("Assign or change bowler lanes").click()
-        for i in range(len(names)):
-            field = page.locator(f"[data-lane-person='{i}']")
-            field.fill(str(i % 2 + 1))
-            field.press("Tab")
-        page.get_by_text("Assign or change bowler lanes").click()
+        expect(page.get_by_role("group", name="Lanes").get_by_role("button")).to_have_count(10)
+        expect(page.locator("[data-lane='7'] small")).to_have_text("0/4")
+        expect(page.locator("[data-lane='8'] small")).to_have_text("0/4")
         page.locator("#sessionGameCount").fill("5")
         page.get_by_role("button", name="Set game count").click()
         expect(page.get_by_role("group", name="Games").get_by_role("button")).to_have_count(5)
@@ -87,16 +84,20 @@ def run(base):
         expect(page.get_by_text("5 games · 0/8 complete")).to_be_visible()
         page.locator("#c").click()
 
+        page.locator("#sessionGameCount").fill("4")
+        page.get_by_role("button", name="Set game count").click()
+        expect(page.locator("#gameCountMessage")).to_contain_text("Reduce the qualifying game count")
+
         # Blur of an edited score must not destroy the lane button being tapped.
         page.get_by_role("button", name="Game 4", exact=True).click()
-        page.locator("[data-lane='1']").tap()
+        page.locator("[data-lane='7']").tap()
         expect(page.locator("#progress11")).to_contain_text("0 / 4")
         set_score(page, "Mock Ada", 4, 210, advance=False)
-        page.locator("[data-lane='2']").tap()
+        page.locator("[data-lane='8']").tap()
         expect(page.get_by_role("spinbutton", name="Mock Ada Game 4 scratch score")).to_have_count(0)
         expect(page.get_by_role("spinbutton", name="Mock Ben Game 4 scratch score")).to_be_visible()
-        expect(page.locator("[data-lane='1'] small")).to_have_text("1/4")
-        page.locator("[data-lane='1']").tap()
+        expect(page.locator("[data-lane='7'] small")).to_have_text("1/4")
+        page.locator("[data-lane='7']").tap()
         expect(page.locator("#quickRows tr").filter(has_text="Mock Ada").locator("td").last).to_have_text("234")
         page.locator("#missing11").check()
         expect(page.get_by_role("spinbutton", name="Mock Ada Game 4 scratch score")).to_have_count(0)
@@ -156,6 +157,20 @@ def run(base):
         assert mock_tournament["standings"][0]["total"] == 1120
         assert mock_tournament["payouts"][0] == {"place":1,"name":"Mock Ada","amount":10000}
         assert not any("id" in r or "hc" in r for r in mock_tournament["standings"])
+        entry_id = page.evaluate("data.people[0].claimEntryId")
+        assert entry_id
+        page.locator("#r").click()
+        ada = page.locator("#registration tr").filter(has_text="Mock Ada")
+        expect(ada.locator("td").nth(1)).to_have_text("7")
+        ada.get_by_role("button", name="Edit").click()
+        expect(page.get_by_label("Lane number")).to_have_value("7")
+        page.get_by_label("Lane number").fill("8")
+        page.get_by_role("button", name="Save bowler").click()
+        expect(ada.locator("td").nth(1)).to_have_text("8")
+        assert page.evaluate("data.people[0].claimEntryId") == entry_id
+        assert page.evaluate("data.people[0].scores") == after["scores"]
+        assert page.evaluate("publicData().events") == after["events"]
+        assert page.evaluate("finance()") == after["finance"]
         page.locator("#n").click()
         expect(page.get_by_role("region", name="Tournament standings")).to_contain_text("1120")
         page.locator("#v10tools").click()
@@ -171,7 +186,7 @@ def run(base):
             board.screenshot(path=directory / "SideAction HQ - Mobile Results.png", full_page=False)
             page.locator("#c").click()
             page.get_by_role("button", name="Game 5", exact=True).click()
-            page.locator("[data-lane='1']").tap()
+            page.locator("[data-lane='7']").tap()
             page.locator("#gameButtons").scroll_into_view_if_needed()
             page.screenshot(path=directory / "SideAction HQ - Five-Game Score Entry.png", full_page=False)
         board.close()
@@ -182,15 +197,15 @@ def run(base):
         page.locator("#c").click()
         expect(page.get_by_role("button", name="Game 5", exact=True)).to_be_visible()
         page.get_by_role("button", name="Game 5", exact=True).click()
-        page.locator("[data-lane='1']").tap()
+        page.locator("[data-lane='8']").tap()
         expect(page.get_by_role("spinbutton", name="Mock Ada Game 5 scratch score")).to_have_value("220")
-        expect(page.locator("#progress11")).to_contain_text("4 / 4")
+        expect(page.locator("#progress11")).to_contain_text("5 / 5")
         set_score(page, "Mock Ada", 5, 301)
         expect(page.get_by_role("spinbutton", name="Mock Ada Game 5 scratch score")).to_have_value("220")
-        assert page.evaluate("data.people[0].lane") == 1
+        assert page.evaluate("data.people[0].lane") == 8
         assert not errors, errors
         assert not any("supabase.co" in url for url in blocked), blocked
-        print("PASS: eight mock bowlers × five games; two lanes, touch switching, filters, undo, bounds, reload")
+        print("PASS: eight mock bowlers × five games; registration lanes 7 and 8, lane move kept ID, scores, draws and payouts, touch switching, filters, undo, bounds, reload")
         print("PASS: all side-event results and finance unchanged by Games 4–5; Game 2 doubles verified")
         print("PASS: 1000 scratch / 1120 five-game handicap fixture; 570 / 642 separate side-event series")
         print("PASS: no live data or publication requests")
