@@ -1,0 +1,58 @@
+name: Registration and Eliminator release regression
+on:
+  push:
+    branches: [release/registration-eliminator-20261221]
+permissions:
+  contents: read
+jobs:
+  release-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax (including embedded event pages)
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import tempfile, subprocess
+          class Scan(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.active=None; self.scripts=[]; self.frames=[]
+              def handle_starttag(self,tag,attrs):
+                  attrs=dict(attrs)
+                  if tag=='script' and not attrs.get('src'):
+                      self.active=['', attrs.get('type')]
+                  if tag=='iframe' and attrs.get('srcdoc'): self.frames.append(attrs['srcdoc'])
+              def handle_data(self,data):
+                  if self.active is not None: self.active[0]+=data
+              def handle_endtag(self,tag):
+                  if tag=='script' and self.active is not None:
+                      self.scripts.append(self.active); self.active=None
+          def check(contents):
+              p=Scan();p.feed(contents)
+              for source,kind in p.scripts:
+                  if kind not in [None,'text/javascript','module'] or not source.strip():continue
+                  with tempfile.NamedTemporaryFile(mode='w',suffix='.mjs' if kind=='module' else '.js') as f:
+                      f.write(source);f.flush();subprocess.run(['node','--check',f.name],check=True)
+              for frame in p.frames:check(frame)
+          for filename in ['index.html','results.html']:check(Path(filename).read_text())
+          for filename in ['cloud.js','host.js','score-entry.js']:subprocess.run(['node','--check',filename],check=True)
+          print('PASS: script syntax')
+          PY
+      - name: Install isolated Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: All existing lane, score, event and legacy-data regressions
+        run: |
+          export CHROMIUM_PATH="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          python tests/test_lane_release.py
+      - name: Registration, Eliminator, accounting and mocked director access
+        run: python tests/test_registration_eliminator_release.py
