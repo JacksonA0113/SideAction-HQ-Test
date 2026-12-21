@@ -1,0 +1,78 @@
+name: Eliminator browser smoke (isolated test)
+on:
+  push:
+    branches: [integrated-beta-review]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test with fictional data and block external requests
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/sideaction-http.log 2>&1 &
+          cat > .eliminator-smoke.cjs <<'TEST'
+          const {chromium} = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const context = await browser.newContext({serviceWorkers:'block'});
+              await context.route('**/*', r => r.request().url().startsWith('http://127.0.0.1:8765/') ? r.continue() : r.abort());
+              const page = await context.newPage();
+              const errors = [];
+              page.on('pageerror', error => errors.push(error.message));
+              page.on('dialog', async d => d.accept());
+              await page.goto('http://127.0.0.1:8765/index.html');
+              await page.waitForFunction(() => typeof ready === 'function' && ready() && document.documentElement.dataset.hostAccess === 'allowed');
+              const add = async (i, handicap) => {
+                await page.locator('#rn').fill('Fixture ' + i);
+                await page.locator('#rh').fill(String(i % 10));
+                await page.locator('#rlane').fill(String(1 + i % 4));
+                await page.locator('#checkx').check();
+                if (handicap) await page.locator('#checky').check();
+                await page.getByRole('button', {name:'Save bowler', exact:true}).click();
+                await page.waitForFunction(n => data.people.length === n, i+1);
+              };
+              for(let i=0;i<5;i++) await add(i,true);
+              await page.locator('#e').click();
+              assert.match(await page.locator('#eliminator').innerText(), /Minimum six entries required/);
+              await page.locator('#r').click();
+              await page.locator('#lockreg').click();
+              await page.locator('#e').click();
+              assert.equal((await page.locator('#eliminator').innerText()).match(/Cancelled — \$10 refund per entry/g).length, 2);
+              assert.equal(await page.evaluate(() => finance().totals.refund), 10000);
+              await page.locator('#r').click();
+              await page.locator('#lockreg').click();
+              for(let i=5;i<18;i++) await add(i,false);
+              await page.locator('#lockreg').click();
+              await page.locator('#c').click();
+              for(let g=0;g<3;g++){
+                await page.locator('[data-game11="'+g+'"]').click();
+                for(let i=0;i<18;i++){
+                  const input=page.locator('#quickRows input[data-i="'+i+'"]');
+                  await input.fill(String(290-i-g));
+                  await input.blur();
+                }
+              }
+              await page.locator('#e').click();
+              const results=await page.locator('#eliminator').innerText();
+              assert.match(results,/3 paid places/);
+              assert.match(results,/Cancelled — \$10 refund per entry/);
+              const f=await page.evaluate(()=>{const f=finance();return {prize:f.prize,host:f.host,refund:f.totals.refund,wins:f.totals.win,gross:f.totals.gross}});
+              assert.deepEqual(f,{prize:16200,host:1800,refund:5000,wins:16200,gross:23000});
+              assert.deepEqual(errors,[]);
+              console.log('PASS: actual Chromium page load, registration, refund message, lane score entry, 1:6 payouts, accounting and no uncaught page errors.');
+            } finally { await browser.close() }
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          TEST
+          node .eliminator-smoke.cjs
