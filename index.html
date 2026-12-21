@@ -125,6 +125,29 @@ for(let id of Object.values(frames))$(id).addEventListener('load',()=>{if(ready(
 </script><section hidden="" id="tools10" style="padding:16px;overflow:auto;flex:1"></section><script>const VKEY='sideaction-v10-history', PUB='sideaction-v10-public';
 const keys=['sideaction-v9','blindDrawDoubles_v1','sideaction-v1', ...Object.values(frames).flatMap(id=>Array.from($(id).getAttribute('srcdoc').matchAll(/localStorage\.(?:getItem|setItem)\('([^']+)'/g),m=>m[1])),VKEY,'sideaction-v11-presets'];
 function snapshot(){return Object.fromEntries([...new Set(keys)].map(k=>[k,localStorage.getItem(k)]))}
+const PRESETS10='sideaction-v11-presets';
+function sessionStorage10(storage){const copy={...storage};delete copy[VKEY];delete copy[PRESETS10];return copy}
+function compactHistory10(history){return history.map(entry=>entry?.storage?{...entry,storage:sessionStorage10(entry.storage)}:entry)}
+function fullBackup10(){
+  const storage=snapshot();
+  if(storage[VKEY]!==null){const history=JSON.parse(storage[VKEY]);if(Array.isArray(history))storage[VKEY]=JSON.stringify(compactHistory10(history))}
+  return {version:10,storage}
+}
+function restoreStorage10(storage){
+  // Capture originals before the first write. Shrink before growing so a
+  // quota failure can unwind in reverse without increasing peak usage.
+  const changes=Object.entries(storage).map(([key,next])=>({key,next,prev:localStorage.getItem(key)}))
+    .filter(({prev,next})=>prev!==next)
+    .sort((a,b)=>((a.next?.length??0)-(a.prev?.length??0))-((b.next?.length??0)-(b.prev?.length??0)));
+  const write=(key,value)=>value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
+  const applied=[];
+  try{for(const item of changes){write(item.key,item.next);applied.push(item)}}
+  catch{
+    let incomplete=false;
+    for(const {key,prev} of applied.reverse()){try{write(key,prev)}catch{incomplete=true}}
+    throw Error(incomplete?'Restore interrupted and could not fully roll back. Keep your original backup.':'Backup could not be restored. Your previous data was kept.');
+  }
+}
 function download10(name,content,type='application/json'){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function publicData(){if(!ready())return null;pots();eliminator();let events={};for(let k of ['b','s','u','v','d'])if(data.enabled[k])events[labels[k]]=$(frames[k]).contentWindow.publicResults();for(let k of ['h','q'])if(data.enabled[k])events[labels[k]]=Array.from({length:4},(_,g)=>data.people.filter(p=>p[k]).map(p=>({name:p.name,score:potScore(p,k,g)})).sort((a,b)=>(b.score??-1)-(a.score??-1)));for(let k of ['x','y'])if(data.enabled[k])events[labels[k]]=elim(k).rounds.map(r=>r.rows.map(a=>({name:a.name,score:a.v,status:!r.complete?'Pending':r.cut===null?'Final':a.v>=r.cut?'Advances':'Eliminated'})));const tournament=window.Tournament?.publicResults(tournamentOptions());return {updated:new Date().toISOString(),events,...(tournament?{tournament}:{}),people:data.people.filter(p=>Object.keys(labels).some(k=>p[k])).map(p=>({name:p.name,scores:sessionScores(p),entries:Object.keys(labels).filter(k=>p[k]).map(k=>labels[k])}))}}
 function publishLocal(){try{let p=publicData();if(p){let prev=read(PUB,null);if(JSON.stringify(prev?.events)!==JSON.stringify(p.events)||JSON.stringify(prev?.people)!==JSON.stringify(p.people))localStorage.setItem(PUB,JSON.stringify(p));return p}}catch(e){console.warn(e)}}
@@ -132,7 +155,24 @@ setInterval(publishLocal,2000);
 function checks10(){let f=finance(),a=[];for(let p of data.people){let gs=new Set();if(p.d)gs.add(1);if(['b','s','u','v','h','q','x','y'].some(k=>p[k]))[0,1,2].forEach(g=>gs.add(g));for(let g of gs)if(scoreAt(p,g)==='')a.push(`${p.name}: missing Game ${g+1}`)}for(let k of Object.keys(frames))if(data.people.some(p=>p[k])&&!$(frames[k]).contentWindow.financial?.()?.drawn)a.push(labels[k]+': draw not generated');for(let [,r] of f.rows){if(r.balance>0)a.push(r.name+': entry balance $'+money(r.balance));if(r.balance<0)a.push(r.name+': refund due $'+money(-r.balance));if(r.win!==r.paidout)a.push(r.name+': winnings balance $'+money(r.win-r.paidout))}if(f.unknown)a.push(f.doubles.reason);if(f.host<0||f.prize+f.host>f.totals.gross-f.totals.refund)a.push('Check prize allocations');return a}
 const originalShow=show;show=function(k){$('tools10').hidden=true;$('v10tools').setAttribute('aria-selected','false');originalShow(k)};
 function tools10(){if(!ready())return alert('Wait for event pages to load.');for(let id of Object.values(tabs))$(id).hidden=true;for(let k of Object.keys(tabs))$(k).setAttribute('aria-selected','false');$('tools10').hidden=false;$('v10tools').setAttribute('aria-selected','true');let h=read(VKEY,[]),a=checks10();$('tools10').innerHTML=`<h2>Session tools · V10</h2><article><h3>Results display</h3><p>Preview current results in this browser. Only results published by a signed-in host are visible on other devices.</p><button id="view10">Open results</button><button id="pub10">Export public results</button><button id="print10">Print results</button></article><div id="event-board-mount"></div><article><h3>Backup & restore</h3><button id="backup10">Download private backup</button><label>Restore backup <input type="file" id="restore10" accept=".json"></label></article><article><h3>Session history</h3><button id="archive10">Save current session</button>${h.map((x,i)=>`<p>${esc(x.date)} <button data-h="${i}">Download archive</button></p>`).join('')}</article><article><h3>Bowler summary</h3><select id="bow10"><option value="">Select bowler</option>${data.people.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select><div id="detail10"></div></article><article><h3>Validation · ${a.length} items</h3>${a.map(x=>`<p>${esc(x)}</p>`).join('')||'No flagged items'}</article>`;
-$('view10').onclick=()=>{publishLocal();window.open('results.html?local=1','_blank')};$('print10').onclick=()=>{publishLocal();window.open('results.html?local=1&print=1','_blank')};$('pub10').onclick=()=>download10('results.json',JSON.stringify(publicData(),null,2));$('backup10').onclick=()=>download10('bowling-backup.json',JSON.stringify({version:10,storage:snapshot()}));$('archive10').onclick=()=>{let storage=snapshot();delete storage[VKEY,'sideaction-v11-presets'];h.push({date:new Date().toLocaleString(),storage,results:publicData(),finance:finance()});try{localStorage.setItem(VKEY,JSON.stringify(h));tools10()}catch{alert('Storage full; download a backup.')}};$('tools10').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>download10('session-archive.json',JSON.stringify({version:10,...h[+b.dataset.h]})));$('restore10').onchange=async()=>{try{let x=JSON.parse(await $('restore10').files[0].text());if(x.version!==10||!x.storage||!JSON.parse(x.storage['sideaction-v9']).people.every(p=>typeof p.name==='string'&&Array.isArray(p.scores)))throw Error();for(let [k,v] of Object.entries(x.storage)){if(!keys.includes(k)||!(v===null||typeof v==='string'))throw Error();if(v!==null)JSON.parse(v)}if(!confirm('Replace current session and saved data with this backup?'))return;for(let [k,v] of Object.entries(x.storage))v===null?localStorage.removeItem(k):localStorage.setItem(k,v);location.reload()}catch{alert('Invalid backup or storage unavailable.')}};$('bow10').onchange=()=>{let p=data.people[$('bow10').value];if(!p)return $('detail10').textContent='';let r=finance().rows.find(([k])=>k===norm(p.name))?.[1];$('detail10').innerHTML=`<p>${esc(p.name)} · Handicap ${p.hc} · Scores ${p.scores.map(v=>esc(v||'—')).join(' / ')}</p><p>${Object.keys(labels).filter(k=>p[k]).map(k=>esc(labels[k])+': '+p[k]).join(' · ')}</p><p>Entry balance $${money(r?.balance||0)} · Winnings $${money(r?.win||0)} · Paid out $${money(r?.paidout||0)}</p>`};document.dispatchEvent(new Event('sideaction:session-tools-opened'))}
+$('view10').onclick=()=>{publishLocal();window.open('results.html?local=1','_blank')};$('print10').onclick=()=>{publishLocal();window.open('results.html?local=1&print=1','_blank')};$('pub10').onclick=()=>download10('results.json',JSON.stringify(publicData(),null,2));$('backup10').onclick=()=>{try{download10('bowling-backup.json',JSON.stringify(fullBackup10()))}catch{alert('Backup could not be created. Your saved data was not changed.')}};
+$('archive10').onclick=()=>{try{let history=compactHistory10(h);history.push({date:new Date().toLocaleString(),storage:sessionStorage10(snapshot()),results:publicData(),finance:finance()});localStorage.setItem(VKEY,JSON.stringify(history));tools10()}catch{alert('Could not save the session. Download a private backup.')}};
+$('tools10').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{let entry=h[+b.dataset.h];download10('session-archive.json',JSON.stringify({version:10,...entry,kind:'session-archive',storage:sessionStorage10(entry.storage)}))});
+$('restore10').onchange=async()=>{
+  let storage,archive;
+  try{
+    const x=JSON.parse(await $('restore10').files[0].text());
+    if(x.version!==10||!x.storage||!JSON.parse(x.storage['sideaction-v9']).people.every(p=>typeof p.name==='string'&&Array.isArray(p.scores)))throw Error();
+    archive=x.kind==='session-archive'||(x.kind===undefined&&typeof x.date==='string'&&'results' in x&&'finance' in x);
+    storage=archive?sessionStorage10(x.storage):{...x.storage};
+    for(const [k,v] of Object.entries(storage)){if(!keys.includes(k)||!(v===null||typeof v==='string'))throw Error();if(v!==null)JSON.parse(v)}
+    if(!archive&&typeof storage[VKEY]==='string'){const history=JSON.parse(storage[VKEY]);if(!Array.isArray(history))throw Error();storage[VKEY]=JSON.stringify(compactHistory10(history))}
+  }catch{alert('Invalid backup. Your saved data was not changed.');return}
+  if(!confirm(archive?'Replace the current session? Your saved session history and presets will stay.':'Replace current session and saved data with this backup?'))return;
+  try{restoreStorage10(storage)}catch(e){alert(e.message);return}
+  location.reload();
+};
+$('bow10').onchange=()=>{let p=data.people[$('bow10').value];if(!p)return $('detail10').textContent='';let r=finance().rows.find(([k])=>k===norm(p.name))?.[1];$('detail10').innerHTML=`<p>${esc(p.name)} · Handicap ${p.hc} · Scores ${p.scores.map(v=>esc(v||'—')).join(' / ')}</p><p>${Object.keys(labels).filter(k=>p[k]).map(k=>esc(labels[k])+': '+p[k]).join(' · ')}</p><p>Entry balance $${money(r?.balance||0)} · Winnings $${money(r?.win||0)} · Paid out $${money(r?.paidout||0)}</p>`};document.dispatchEvent(new Event('sideaction:session-tools-opened'))}
 $('v10tools').onclick=tools10;
 </script><script>
 const groups11={regularNav:['b','s'],reverseNav:['u','v']};const show11=show;
