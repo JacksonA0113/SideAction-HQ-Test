@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.35" fill="#ffcd45" opacity=".22"/></pattern>
+    <g id="pin">
+      <path d="M-17 72c-8-13-9-28-4-45 3-9 10-18 11-27 1-8-2-15-2-23 0-9 5-15 12-15s12 6 12 15c0 8-3 15-2 23 1 9 8 18 11 27 5 17 4 32-4 45-9 7-25 7-34 0Z" fill="#fff1ad" stroke="#211708" stroke-width="5"/>
+      <path d="M-10-1h20M-10 6h20" stroke="#e7871d" stroke-width="4"/>
+    </g>
+    <g id="star"><path fill="#ffd55c" d="M0-15 4-5 15 0 4 4 0 15-4 4-15 0-4-4Z"/></g>
+  </defs>
+  <path fill="#191408" d="M0 0h640v360H0z"/>
+  <path fill="#4a2e0b" d="m0 330 551-330h89v95L150 360H0Z"/>
+  <path fill="#775214" opacity=".48" d="m0 339 574-339h54L67 360H0Z"/>
+  <path fill="url(#dots)" d="M0 0h640v360H0z"/>
+  <g opacity=".45">
+    <use href="#pin" transform="translate(500 93) rotate(-30) scale(1.15)"/>
+    <use href="#pin" transform="translate(558 63) rotate(22) scale(1.16)"/>
+    <use href="#pin" transform="translate(600 131) rotate(55) scale(.95)"/>
+    <circle cx="463" cy="291" r="63" fill="#f9b931" stroke="#211708" stroke-width="7"/>
+    <path d="M420 322a53 53 0 0 0 82 5" fill="none" stroke="#b56214" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#372607"><circle cx="447" cy="263" r="8"/><circle cx="475" cy="277" r="8"/><circle cx="443" cy="288" r="8"/></g>
+    <use href="#star" transform="translate(377 243)"/><use href="#star" transform="translate(138 104) scale(.7)"/><use href="#star" transform="translate(590 253) scale(.84)"/>
+  </g>
+</svg>

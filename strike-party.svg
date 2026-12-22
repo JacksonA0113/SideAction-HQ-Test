@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="550" viewBox="0 0 1000 550">
+<defs>
+  <pattern id="halftone" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.8" fill="#21160b" opacity=".20"/></pattern>
+  <g id="pin"><path d="M-29 103c-15-24-14-44-8-65 6-18 19-26 19-45 0-10-4-24-4-34 0-19 9-29 22-29s22 10 22 29c0 10-4 24-4 34 0 19 13 27 19 45 6 21 7 41-8 65-15 14-43 14-58 0Z" fill="#fff4c8" stroke="#16100a" stroke-width="9" stroke-linejoin="round"/><path d="M-19-5h38M-20 9h40" stroke="#ed6d23" stroke-width="8"/><path d="M-22 40q-12 34 3 50" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g>
+  <g id="ball"><circle r="89" cx="6" cy="12" fill="#17110b" opacity=".48"/><circle r="89" fill="#ffb400" stroke="#1b1006" stroke-width="10"/><path d="M-69 21a73 73 0 0 0 133 21" fill="none" stroke="#df6b0b" stroke-width="12" stroke-linecap="round"/><path d="M-64-26q14-43 51-47" fill="none" stroke="#fff0ad" stroke-width="9" stroke-linecap="round"/><g fill="#29190b" stroke="#c46e0c" stroke-width="4"><circle cx="-15" cy="-30" r="12"/><circle cx="20" cy="-12" r="12"/><circle cx="-28" cy="7" r="12"/></g></g>
+</defs>
+<path fill="#f4a900" d="M0 0h1000v550H0z"/>
+<path fill="#ffdc4b" d="M0 0h740L0 399ZM181 550 1000 89v461Z"/>
+<path fill="#d95c14" d="M0 494 879 0h121v55L150 550H0Z"/>
+<path fill="#23201a" d="M0 0h90L0 260Zm1000 270v280H880Z"/>
+<path fill="url(#halftone)" d="M0 0h1000v550H0z"/>
+<g fill="#fff0a0" stroke="#3c240b" stroke-width="3"><path d="m550 64 20 12-20 14-19-14Z"/><path d="m837 368 22 6-8 22-22-7Z"/><path d="m91 428 12-24 15 22-12 22Z"/></g>
+<g transform="translate(746 151)"><use href="#pin" transform="translate(-100 -19) rotate(-35)"/><use href="#pin" transform="translate(18 -38) rotate(17)"/><use href="#pin" transform="translate(114 39) rotate(63)"/><use href="#ball" transform="translate(-39 119) rotate(-12)"/></g>
+<g opacity=".55"><use href="#ball" transform="translate(208 426) scale(.52) rotate(34)"/><use href="#pin" transform="translate(317 388) scale(.55) rotate(-30)"/></g>
+</svg>

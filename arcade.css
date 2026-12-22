@@ -1,0 +1,212 @@
+/* Static bowling-lobby look; decoration stays behind opaque work surfaces. */
+.arcade-host > header, .arcade-results .masthead {
+  --arcade-gold: #ffd568;
+  background: #26200e url("arcade-lanes.svg") center right / cover no-repeat;
+  border-bottom: 3px solid #ad7120;
+  box-shadow: 0 4px 0 #151007;
+}
+.arcade-host .brand13, .arcade-results .masthead {
+  padding: .7rem .85rem;
+}
+.arcade-host .brand13 > div strong {
+  color: #fff1ae;
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: clamp(1.35rem, 5vw, 2.25rem);
+  letter-spacing: .035em;
+  text-shadow: 2px 2px #452901;
+}
+.arcade-host .organized-nav [role="group"] {
+  background-color: #211b10f5;
+}
+.arcade-host .organized-nav button, .arcade-results .jump a, .arcade-results .event-filters button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 760;
+}
+.arcade-host .organized-nav button[aria-selected="true"], .arcade-results .event-filters button[aria-pressed="true"] {
+  background: #ffd568;
+  color: #211906;
+  border-color: #ffd568;
+  box-shadow: inset 0 -3px #c98b21;
+}
+.arcade-results .masthead { margin-top: .75rem; border-radius: 14px 14px 6px 6px; }
+.arcade-results .masthead button { background: #201b10; color: #fff0bd; border-color: #c18a35; min-height: 44px; }
+.arcade-results .board-header {
+  margin: .65rem 0;
+  padding: .85rem .8rem;
+  border: 2px solid #a77022;
+  border-radius: 5px 17px 5px 17px;
+  background: linear-gradient(90deg,#241a0b 10%,#2d200bdf 55%,#36240b54 100%), url("arcade-lanes.svg") center 37% / cover;
+}
+.arcade-results .board-header h1 {
+  color: #fff0b6; font-weight: 950; font-style: italic;
+  letter-spacing: -.035em; text-shadow: 2px 3px #66400f;
+}
+.arcade-results .board-header .status { color: #fff1d0; }
+.arcade-results .board-header #print { background: #241a0b; color: #fff1d0; border-color: #d19a46; }
+.arcade-results .board-header .eyebrow {
+  display: inline-block; padding: .2rem .55rem;
+  background: #ffd568; color: #2b1c06; border-radius: 2px 9px 2px 9px;
+}
+:root.light .arcade-results .board-header { background: linear-gradient(90deg,#fff1cf,#fff1cfda 62%,#ffe2a196),url("arcade-lanes.svg") center 37% / cover; }
+:root.light .arcade-results .board-header h1 { color: #2b1c06; text-shadow: none; }
+:root.light .arcade-results .board-header .status { color: #2b1c06; }
+.arcade-results .card { background-color: var(--paper); }
+.arcade-host.light > header, :root.light .arcade-results .masthead { box-shadow: 0 4px 0 #c7a044; }
+@media print {
+  .arcade-host > header, .arcade-results .masthead { background: none; box-shadow: none; border-color: #777; }
+  .arcade-host .brand13 > div strong, .arcade-results .board-header h1, .arcade-results .board-header .status { color: #000; text-shadow: none; }
+  .arcade-results .board-header, :root.light .arcade-results .board-header { background: none; }
+}
+.preview-notice { display:flex; justify-content:space-between; gap:.5rem; padding:.55rem .75rem; background:#ffdc70; color:#231905; font-weight:850; font-size:.88rem; }
+.preview-notice a { color:#231905; text-decoration:underline; }
+.arcade-host > header .organized-nav { padding-bottom: .35rem; }
+.arcade-host > header .brand13 { background: transparent; }
+
+/* MAXIMUM ARCADE: punchy comic graphics, stadium colors, big tactile controls. */
+body.arcade-host, body.arcade-results {
+  background-color: #1b150e;
+  background-image: radial-gradient(#b6771c33 1.4px,transparent 1.6px), repeating-linear-gradient(132deg, #3a280a55 0 65px, transparent 65px 150px);
+  background-size: 15px 15px, auto;
+}
+.arcade-host > header, .arcade-results .masthead {
+  background: #ffc42a url("strike-party.svg") right 42% / cover no-repeat;
+  border: 3px solid #ffda62;
+  border-bottom-width: 6px;
+  box-shadow: 0 4px #8e500a, 0 8px #0c0906;
+}
+.arcade-host .brand13, .arcade-results .masthead {
+  min-height: 110px;
+}
+.arcade-host .brand13 img, .arcade-results .brand img {
+  outline: 3px solid #ffcf42;
+  box-shadow: 3px 4px #211408;
+  border-radius: 8px !important;
+}
+.arcade-host .brand13 > div {
+  background: #20170b; color:#fff2c5; border: 2px solid #ffcf42;
+  border-radius: 7px; padding: .45rem; box-shadow: 3px 3px #8e500a;
+}
+.arcade-host .brand13 > div strong { color:#ffdc65; font-style:italic; font-weight:950; }
+.arcade-host .organized-nav {
+  background: #231b0ef5;
+  padding: .5rem !important;
+  gap:.45rem !important;
+}
+.arcade-host .organized-nav [role=group] {
+  background:#322411; border: 2px solid #805621; border-radius:11px;
+  box-shadow: 0 3px #130c05;
+}
+.arcade-host .organized-nav .nav-label {
+  color: #ffdc68; font-weight: 900; font-size: .72rem; letter-spacing:.1em;
+}
+.arcade-host .organized-nav button, .arcade-results .event-filters button {
+  border: 2px solid #bd7b27; background:#392814; color:#fff1bb;
+  box-shadow: 0 3px #120c07; font-weight: 850;
+}
+.arcade-host .organized-nav button[aria-selected=true], .arcade-host .organized-nav button.active, .arcade-results .event-filters button[aria-pressed=true] {
+  color: #241506; background: #ffcf40; border-color:#fff0a0;
+  box-shadow: inset 0 -4px #e18a12, 0 3px #130b02;
+}
+.arcade-host .organized-nav button:active, .arcade-results .event-filters button:active { transform:translateY(2px); box-shadow:none; }
+.arcade-host > section:not([hidden]) {
+  background-color:#20190feF;
+}
+.arcade-host > section h2, .arcade-results .card h3, .arcade-results main > section h2 {
+  font-weight: 950; letter-spacing:-.025em; color:#ffdb65;
+}
+.arcade-host > section h2 {
+  display:table; border-left: 6px solid #ffca39; padding:.36rem .7rem;
+  background:#3c2a10; border-radius:0 13px 13px 0;
+}
+.arcade-host > section article, .arcade-results .card {
+  border:2px solid #946625; border-radius:12px; box-shadow:0 4px #0c0906;
+}
+.arcade-host > section input:not([type=checkbox]), .arcade-host > section select { border:2px solid #a87832!important; border-radius:8px!important; }
+.arcade-host #regform button[type=submit], .arcade-host #regform button:not([type]) {
+  background:#ffd34d; color:#251609; border:2px solid #fff0aa; font-weight:900; min-height:44px; box-shadow:inset 0 -4px #df9015;
+}
+.arcade-results .board-header {
+  min-height: 165px; background:linear-gradient(90deg,#281906 1%,#38230acf 50%,#38230a35 90%),url("strike-party.svg") center 47% / cover;
+  border:3px solid #d99b31; border-radius: 8px 22px 8px 22px; box-shadow:0 4px #0e0a05;
+}
+.arcade-results .board-header h1 { font-size:clamp(2.25rem,7vw,3.7rem); color:#ffdd6b; text-shadow:3px 3px #120b04; }
+.arcade-results .board-header .status { color:#ffedb1; text-shadow: 1px 1px #1d1007; }
+.preview-notice { box-shadow: 0 3px #a85e0a; border:2px solid #ffedb0; border-radius:5px; }
+:root.light body.arcade-results { background-color:#fff4d9; }
+:root.light .arcade-results .card { background:#fffefa; box-shadow:0 3px #dab878; }
+:root.light .arcade-results .card h3, :root.light .arcade-results main > section h2 { color:#713e09; }
+:root.light .arcade-results .board-header h1 { color:#452b08; text-shadow:none; }
+@media (max-width:440px){
+  .arcade-host .brand13, .arcade-results .masthead {min-height:90px; }
+  .arcade-host .brand13 > div { padding:.3rem; }
+  .arcade-host > section h2 {font-size:1.3rem;}
+}
+@media print {
+  body.arcade-host, body.arcade-results, .arcade-host > header, .arcade-results .masthead, .arcade-results .board-header, :root.light .arcade-results .board-header {background:#fff!important;color:#111!important;box-shadow:none!important;}
+  .arcade-results .card, .arcade-host > section article {box-shadow:none;}
+  .arcade-results .board-header h1,.arcade-results .board-header .status,.arcade-results .card h3 {color:#111!important;text-shadow:none;}
+}
+:root.light body.arcade-host { background-color:#fff2ca; }
+:root.light .arcade-host > section:not([hidden]) { background:#fff9e9f5; color:#25180a; }
+:root.light .arcade-host > section h2 { color:#4f2907; background:#ffdf87; }
+:root.light .arcade-host > section article { box-shadow:0 4px #b98535; }
+:root.light .arcade-results .board-header .status {color:#3b250a;text-shadow:none;}
+@media print { :root.light body.arcade-host, :root.light body.arcade-results, :root.light .arcade-host > section:not([hidden]) {background:#fff!important;} }
+
+/* Director contrast: the old director theme forces light palette variables.
+   Give every dark work surface matching gold text, including iOS form controls. */
+html body.arcade-host {
+  --ink: #ffe18b;
+  --muted: #e8c982;
+  --panel: #2f2313;
+  --line: #8a642e;
+  color: #ffe18b;
+}
+html body.arcade-host > section:not([hidden]) {
+  color-scheme: dark !important;
+  color: #ffe18b !important;
+  background: #292213 !important;
+}
+html body.arcade-host > section :is(h2,h3,h4,label,legend,p,small,span,th,td,caption,summary,.muted) {
+  color: #ffe18b !important;
+}
+html body.arcade-host > section :is(article,fieldset,table) {
+  color: #ffe18b !important;
+  background: #2f2517 !important;
+}
+html body.arcade-host > section :is(th,td) {
+  background: #33291a !important;
+  border-color: #85612d !important;
+}
+html body.arcade-host > section :is(input:not([type=checkbox]):not([type=radio]),select,option,textarea) {
+  color: #ffe18b !important;
+  background-color: #18140f !important;
+  border-color: #cfa754 !important;
+  -webkit-text-fill-color: #ffe18b;
+  caret-color: #ffe18b;
+}
+html body.arcade-host > section :is(input,textarea)::placeholder {
+  color: #d0b57a !important;
+  opacity: 1;
+  -webkit-text-fill-color: #d0b57a;
+}
+html body.arcade-host > section input[type=checkbox],
+html body.arcade-host > section input[type=radio] { accent-color: #ffd34e; }
+html body.arcade-host > section a { color:#ffe18b !important; text-decoration:underline; }
+html body.arcade-host > section button {
+  background: #392918 !important; color: #ffe18b !important;
+  border: 2px solid #cfa754 !important;
+}
+html body.arcade-host > section button:disabled { opacity:.65; }
+html body.arcade-host > section button:not(:disabled):is([aria-pressed=true],[aria-selected=true],.active,[type=submit]),
+html body.arcade-host #regform > button:not([type]) {
+  color:#281708 !important; background:#ffd34e !important;
+}
+html body.arcade-host > section button:focus-visible,
+html body.arcade-host > section :is(input,select):focus-visible { outline:3px solid #ffe18b; outline-offset:2px; }
+@media print {
+  html body.arcade-host, html body.arcade-host > section:not([hidden]), html body.arcade-host > section :is(h2,h3,h4,label,p,small,span,th,td,article,table) {
+    color: #191919 !important; background: #fff !important; box-shadow:none !important;
+  }
+}
