@@ -91,16 +91,16 @@ def main():
         expect(page.get_by_text("Round 1 · Amber Test (240) vs Bobby Test (206) · Winner: Amber Test", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "Mobile page scrolls horizontally"
         assert not calls, "The explicit local preview must not contact even the read-only backend"
-        page.locator("#event").select_option("Scratch Reverse Brackets")
+        page.locator("#event").get_by_role("button", name="Scratch Reverse Brackets", exact=True).click()
         assert page.locator(".round h4").all_text_contents() == ["Game 3","Game 2","Game 1"]
         expect(page.locator(".match.won")).to_have_count(1)
-        page.locator("#event").select_option("Scratch Brackets")
+        page.locator("#event").get_by_role("button", name="Scratch Brackets", exact=True).click()
         assert page.locator("details").count() == 2
         page.evaluate("dispatchEvent(new Event('beforeprint'))")
         assert page.locator("details[open]").count() == 2
         page.evaluate("dispatchEvent(new Event('afterprint'))")
         assert page.locator("details[open]").count() == 1
-        page.locator("#event").select_option("__bowlers")
+        page.locator("#event").get_by_role("button", name="Bowler scores", exact=True).click()
         page.get_by_role("searchbox").fill("Amber")
         expect(page.locator(".score-person")).to_have_count(1)
         assert page.locator(".game span").all_text_contents() == [f"Game {g}" for g in range(1,6)]
@@ -125,17 +125,34 @@ def main():
         writer.goto(origin + "/results.html?local=1")
         writer.evaluate("(board) => localStorage.setItem('sideaction-v10-public', JSON.stringify(board))", updated)
         expect(page.locator(".score-person").first.locator(".game strong").last).to_have_text("211")
+        filters = page.get_by_role("group", name="Filter results by event")
+        reverse = filters.get_by_role("button", name="Scratch Reverse Brackets", exact=True)
+        reverse.click()
+        page.get_by_role("searchbox").fill("aMbEr")
+        reverse.focus()
+        updated["updated"] = "2026-12-22T01:00:00Z"
+        writer.evaluate("(board) => localStorage.setItem('sideaction-v10-public', JSON.stringify(board))", updated)
+        expect(reverse).to_be_focused()
+        expect(reverse).to_have_attribute("aria-pressed", "true")
+        del updated["events"]["Scratch Reverse Brackets"]
+        writer.evaluate("(board) => localStorage.setItem('sideaction-v10-public', JSON.stringify(board))", updated)
+        expect(reverse).to_have_count(0)
+        all_events = filters.get_by_role("button", name="All events", exact=True)
+        expect(all_events).to_have_attribute("aria-pressed", "true")
+        expect(all_events).to_be_focused()
+        expect(page.get_by_role("searchbox")).to_have_value("aMbEr")
+        writer.evaluate("(board) => localStorage.setItem('sideaction-v10-public', JSON.stringify(board))", FIXTURE)
         writer.close()
         page.goto(origin + "/results.html")
         expect(page.get_by_role("status")).to_contain_text("Published results")
         for label, first_game in [("Handicap Brackets", "Game 1"), ("Handicap Reverse Brackets", "Game 3")]:
-            page.locator("#event").select_option(label)
+            page.locator("#event").get_by_role("button", name=label, exact=True).click()
             first = page.locator(".round").first
             expect(first.get_by_role("heading", name=first_game, exact=True)).to_be_visible()
             expect(first.locator(".match strong")).to_have_text(["225 handicap", "235 handicap"])
             expect(first.get_by_text("Winner: Bobby Test", exact=True)).to_be_visible()
             expect(page.locator(".round").nth(1).locator(".match strong")).to_have_text(["240 scratch", "206 scratch"])
-        page.locator("#event").select_option("__bowlers")
+        page.locator("#event").get_by_role("button", name="Bowler scores", exact=True).click()
         expect(page.locator(".score-person > strong").first).to_have_text("Public Amber")
         assert calls == ["read stub"], calls
         page.goto(origin + "/results.html?local=1&print=1")

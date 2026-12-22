@@ -91,3 +91,9 @@ footer { border-top: 1px solid var(--line); color: var(--soft); padding: .65rem 
   .bracket { grid-auto-columns: minmax(0, 1fr); overflow: visible; }
   .rank button { display: inline; color: #000; }
 }
+
+.event-filters { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .45rem; }
+.event-filters button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.event-filters button[aria-pressed="true"] { background: var(--gold); color: var(--bg); border-color: var(--gold); }
+.event-filters button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media print { .event-filters { display: none; } }

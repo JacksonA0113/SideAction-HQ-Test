@@ -181,22 +181,42 @@ function tournamentCard(tournament, query) {
   return n;
 }
 
+let selectedEvent = '';
+let eventOptionsSignature;
+function eventFilters(options) {
+  const group = el('event');
+  if (!options.some(([value]) => value === selectedEvent)) selectedEvent = '';
+  const signature = JSON.stringify(options);
+  if (signature !== eventOptionsSignature) {
+    const focused = group.contains(document.activeElement) ? document.activeElement.dataset.event : undefined;
+    const buttons = options.map(([value, label]) => {
+      const button = node('button', label);
+      button.type = 'button';
+      button.dataset.event = value;
+      button.addEventListener('click', () => { selectedEvent = value; renderResults(); });
+      return button;
+    });
+    group.replaceChildren(...buttons);
+    if (focused !== undefined) (buttons.find(button => button.dataset.event === focused) || buttons[0])?.focus();
+    eventOptionsSignature = signature;
+  }
+  for (const button of group.children) button.setAttribute('aria-pressed', String(button.dataset.event === selectedEvent));
+}
 function renderResults() {
   if (!board) return;
   const query = el('search').value.trim().toLowerCase();
   const events = Object.entries(board.events || {});
-  const selected = el('event');
   const tournament = board.tournament;
   const extras = tournament && typeof tournament === 'object' ? [['__tournament', tournament.name || 'Tournament standings']] : [];
-  setOptions(selected, [['', 'All events'], ...extras, ...events.map(([name]) => [name, name]), ['__bowlers', 'Bowler scores']]);
+  eventFilters([['', 'All events'], ...extras, ...events.map(([name]) => [name, name]), ['__bowlers', 'Bowler scores']]);
   const out = el('out');
   const remembered = new Map([...out.querySelectorAll('[data-bracket]')].map(bracket => [bracket.dataset.bracket, [bracket.open, bracket.querySelector('.bracket').scrollLeft]]));
   const parts = [];
-  if (extras.length && (!selected.value || selected.value === '__tournament')) parts.push(tournamentCard(tournament, query));
+  if (extras.length && (!selectedEvent || selectedEvent === '__tournament')) parts.push(tournamentCard(tournament, query));
   for (const [name, data] of events) {
-    if (!selected.value || name === selected.value) parts.push(resultsCard(name, data, query));
+    if (!selectedEvent || name === selectedEvent) parts.push(resultsCard(name, data, query));
   }
-  if (!selected.value || selected.value === '__bowlers') parts.push(bowlerCard(board.people, query));
+  if (!selectedEvent || selectedEvent === '__bowlers') parts.push(bowlerCard(board.people, query));
   out.replaceChildren(...parts);
   for (const bracket of out.querySelectorAll('[data-bracket]')) {
     const record = remembered.get(bracket.dataset.bracket);
@@ -323,7 +343,7 @@ function showBoard(next) {
   board = next;
   if (eventRoute) el('board-title').textContent = next?.title || 'Event results';
   if (!next) {
-    setOptions(el('event'), [['','All events']]);
+    eventFilters([]);
     renderStats();
     el('out').replaceChildren(empty(localPreview ? 'Open the preview from the host’s Session tools after entering scores.' : 'Results appear here once the host publishes them.'));
     return;
@@ -366,7 +386,6 @@ async function updatePublic() {
   }
 }
 el('search').addEventListener('input', renderResults);
-el('event').addEventListener('change', renderResults);
 for (const key of ['period','category','profile']) el(key).addEventListener('change', renderStats);
 window.addEventListener('beforeprint', () => {
   document.querySelectorAll('[data-bracket]').forEach(details => {
